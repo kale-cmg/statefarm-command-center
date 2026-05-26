@@ -1,0 +1,2033 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>State Farm | Agent Command Center</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+  :root {
+    --sf-red: #C41230;
+    --sf-red-dark: #9B0E25;
+    --sf-red-light: #FFF0F3;
+  }
+  * { font-family: 'Inter', sans-serif; }
+  body { background: #F4F6F9; }
+  .view { display: none; }
+  .view.active { display: block; }
+  .nav-item { cursor: pointer; transition: all 0.15s; border-radius: 8px; }
+  .nav-item:hover { background: #FFF0F3; color: var(--sf-red); }
+  .nav-item.active { background: var(--sf-red); color: white; }
+  .nav-item.active i { color: white !important; }
+  .risk-bar { height: 6px; border-radius: 3px; background: #E5E7EB; }
+  .risk-fill { height: 100%; border-radius: 3px; transition: width 0.4s; }
+  .ai-panel { transform: translateX(100%); transition: transform 0.3s ease; }
+  .ai-panel.open { transform: translateX(0); }
+  .overlay { opacity: 0; pointer-events: none; transition: opacity 0.3s; }
+  .overlay.open { opacity: 1; pointer-events: all; }
+  .modal { display: none; }
+  .modal.open { display: flex; }
+  .pulse-dot::before {
+    content: '';
+    position: absolute;
+    width: 100%; height: 100%;
+    border-radius: 50%;
+    background: inherit;
+    animation: pulse 1.8s ease-out infinite;
+  }
+  @keyframes pulse {
+    0% { transform: scale(1); opacity: 0.8; }
+    100% { transform: scale(2.4); opacity: 0; }
+  }
+  .chat-bubble-ai { background: #F3F4F6; border-radius: 0 12px 12px 12px; }
+  .chat-bubble-user { background: var(--sf-red); color: white; border-radius: 12px 0 12px 12px; }
+  .tag { display: inline-flex; align-items: center; padding: 2px 10px; border-radius: 999px; font-size: 11px; font-weight: 600; }
+  .scrollbar-hide::-webkit-scrollbar { display: none; }
+  .card-hover { transition: box-shadow 0.2s, transform 0.2s; }
+  .card-hover:hover { box-shadow: 0 8px 24px rgba(0,0,0,0.10); transform: translateY(-1px); }
+  .stella-btn {
+    background: linear-gradient(135deg, var(--sf-red), #FF4D6D);
+    box-shadow: 0 4px 20px rgba(196,18,48,0.4);
+  }
+  .stella-btn:hover { box-shadow: 0 6px 28px rgba(196,18,48,0.55); transform: scale(1.05); }
+  .progress-ring { transform: rotate(-90deg); }
+  .kpi-card { background: white; border-radius: 14px; padding: 20px; box-shadow: 0 1px 4px rgba(0,0,0,0.07); }
+  input[type=range]::-webkit-slider-thumb { background: var(--sf-red); }
+  .notification-dot { animation: pulse-red 1.5s infinite; }
+  @keyframes pulse-red { 0%,100% { opacity: 1; } 50% { opacity: 0.4; } }
+  .ai-thinking span {
+    display: inline-block; width: 6px; height: 6px; border-radius: 50%;
+    background: #9CA3AF; animation: bounce 1.2s infinite;
+  }
+  .ai-thinking span:nth-child(2) { animation-delay: 0.2s; }
+  .ai-thinking span:nth-child(3) { animation-delay: 0.4s; }
+  @keyframes bounce { 0%,80%,100% { transform: translateY(0); } 40% { transform: translateY(-6px); } }
+  .badge-critical { background:#FEE2E2; color:#991B1B; }
+  .badge-high { background:#FEF3C7; color:#92400E; }
+  .badge-medium { background:#FFF7ED; color:#9A3412; }
+  .badge-low { background:#D1FAE5; color:#065F46; }
+  .lead-hot { background:#FEE2E2; color:#991B1B; }
+  .lead-warm { background:#FEF3C7; color:#92400E; }
+  .lead-cold { background:#DBEAFE; color:#1E40AF; }
+  .sidebar-logo { background: var(--sf-red); }
+  .top-bar { background: white; border-bottom: 1px solid #E5E7EB; }
+
+  /* ── iPhone View ─────────────────────────────────────── */
+  #iphone-overlay {
+    position: fixed; inset: 0;
+    background: radial-gradient(ellipse at center, #1c1c2e 0%, #080808 100%);
+    z-index: 200; display: none; align-items: center; justify-content: center;
+  }
+  #iphone-overlay.active { display: flex; }
+  #exit-iphone-btn {
+    position: fixed; top: 20px; right: 24px;
+    background: rgba(255,255,255,0.1); color: white;
+    border: 1px solid rgba(255,255,255,0.18);
+    padding: 8px 18px; border-radius: 20px; font-size: 13px; font-weight: 600;
+    cursor: pointer; backdrop-filter: blur(12px); transition: background 0.2s; z-index: 10;
+  }
+  #exit-iphone-btn:hover { background: rgba(255,255,255,0.2); }
+  .iphone-shell {
+    position: relative; width: 393px; height: 852px;
+    background: linear-gradient(160deg, #2e2e2e, #181818);
+    border-radius: 56px; padding: 13px;
+    box-shadow:
+      0 0 0 1px #505050,
+      0 0 0 2.5px #181818,
+      0 0 0 3.5px #585858,
+      0 70px 180px rgba(0,0,0,0.9),
+      inset 0 1px 0 rgba(255,255,255,0.07);
+  }
+  .iphone-shell::before {
+    content: ''; position: absolute; left: -4px; top: 122px;
+    width: 4px; height: 34px;
+    background: linear-gradient(to right, #282828, #3c3c3c);
+    border-radius: 2px 0 0 2px;
+    box-shadow: 0 52px 0 #3c3c3c, 0 94px 0 #3c3c3c;
+  }
+  .iphone-shell::after {
+    content: ''; position: absolute; right: -4px; top: 160px;
+    width: 4px; height: 72px;
+    background: linear-gradient(to left, #282828, #3c3c3c);
+    border-radius: 0 2px 2px 0;
+  }
+  .iphone-screen {
+    width: 100%; height: 100%; background: #F4F6F9;
+    border-radius: 44px; overflow: hidden;
+    position: relative; display: flex; flex-direction: column;
+  }
+  .iphone-dynamic-island {
+    position: absolute; top: 13px; left: 50%; transform: translateX(-50%);
+    width: 126px; height: 37px; background: #111; border-radius: 20px; z-index: 20;
+  }
+  .iphone-status-bar {
+    height: 58px; background: white; display: flex; align-items: flex-end;
+    padding: 0 28px 10px; justify-content: space-between;
+    flex-shrink: 0; position: relative; z-index: 10;
+  }
+  .iphone-content { flex: 1; overflow-y: auto; overflow-x: hidden; }
+  .iphone-content::-webkit-scrollbar { display: none; }
+  .iphone-bottom-nav {
+    height: 82px; background: white; border-top: 1px solid #E5E7EB;
+    display: flex; align-items: flex-start; padding-top: 10px;
+    flex-shrink: 0; position: relative;
+  }
+  .iphone-home-bar {
+    position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%);
+    width: 134px; height: 5px; background: #111; border-radius: 3px;
+  }
+  .m-nav-btn {
+    flex: 1; display: flex; flex-direction: column; align-items: center;
+    gap: 3px; cursor: pointer; padding: 0 4px;
+  }
+  .m-nav-btn i { font-size: 21px; color: #9CA3AF; transition: color 0.15s; }
+  .m-nav-btn span { font-size: 10px; font-weight: 600; color: #9CA3AF; transition: color 0.15s; }
+  .m-nav-btn.active i, .m-nav-btn.active span { color: #C41230; }
+  .m-view { display: none; }
+  .m-view.active { display: block; }
+  .action-btn {
+    background: var(--sf-red); color: white; border: none;
+    padding: 7px 16px; border-radius: 8px; font-size: 13px; font-weight: 600;
+    cursor: pointer; transition: background 0.15s;
+  }
+  .action-btn:hover { background: var(--sf-red-dark); }
+  .action-btn.outline {
+    background: white; color: var(--sf-red); border: 1.5px solid var(--sf-red);
+  }
+  .action-btn.outline:hover { background: var(--sf-red-light); }
+  .action-btn.ghost {
+    background: #F3F4F6; color: #374151; border: none;
+  }
+  .action-btn.ghost:hover { background: #E5E7EB; }
+  .timeline-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; margin-top: 4px; }
+</style>
+</head>
+<body class="h-screen overflow-hidden">
+
+<!-- OVERLAY -->
+<div id="overlay" class="overlay fixed inset-0 bg-black bg-opacity-40 z-40" onclick="closeAIPanel()"></div>
+
+<!-- APP SHELL -->
+<div class="flex h-screen overflow-hidden">
+
+  <!-- ===== SIDEBAR ===== -->
+  <aside class="w-64 bg-white border-r border-gray-200 flex flex-col flex-shrink-0 z-10">
+    <!-- Logo -->
+    <div class="sidebar-logo p-5 flex items-center gap-3">
+      <img src="https://play-lh.googleusercontent.com/Pu9Bu1h13FKD5zemS_SHBFDCGLfGw-0RA3yPSMOcWro4Mn0oZ71k_yEZHA4mlnJQ3Ndn=w240-h480-rw" alt="State Farm" class="w-10 h-10 rounded-xl flex-shrink-0 object-cover">
+      <div>
+        <div class="text-white font-bold text-sm leading-tight">State Farm</div>
+        <div class="text-red-200 text-xs font-medium">Command Center</div>
+      </div>
+    </div>
+
+    <!-- Agent Profile -->
+    <div class="px-4 py-3 border-b border-gray-100">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-full bg-gradient-to-br from-red-400 to-red-700 flex items-center justify-center text-white font-bold text-sm flex-shrink-0">MR</div>
+        <div class="min-w-0">
+          <div class="font-semibold text-gray-800 text-sm truncate">Marcus Reynolds</div>
+          <div class="text-xs text-gray-500">Agent ID: SF-04821</div>
+        </div>
+        <div class="ml-auto">
+          <div class="relative w-2.5 h-2.5 pulse-dot rounded-full bg-green-500 flex-shrink-0"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Nav -->
+    <nav class="flex-1 px-3 py-4 space-y-1 overflow-y-auto scrollbar-hide">
+      <div class="nav-item active flex items-center gap-3 px-3 py-2.5" onclick="switchView('dashboard')">
+        <i class="fa-solid fa-gauge-high text-sm w-5 text-center"></i>
+        <span class="text-sm font-medium">Dashboard</span>
+      </div>
+      <div class="nav-item flex items-center gap-3 px-3 py-2.5 text-gray-600" onclick="switchView('churn')">
+        <i class="fa-solid fa-triangle-exclamation text-sm w-5 text-center text-amber-500"></i>
+        <span class="text-sm font-medium">Churn Intelligence</span>
+        <span class="ml-auto bg-red-100 text-red-700 text-xs font-bold px-2 py-0.5 rounded-full">5</span>
+      </div>
+      <div class="nav-item flex items-center gap-3 px-3 py-2.5 text-gray-600" onclick="switchView('leads')">
+        <i class="fa-solid fa-user-plus text-sm w-5 text-center text-blue-500"></i>
+        <span class="text-sm font-medium">Lead Pipeline</span>
+        <span class="ml-auto bg-blue-100 text-blue-700 text-xs font-bold px-2 py-0.5 rounded-full">8</span>
+      </div>
+      <div class="nav-item flex items-center gap-3 px-3 py-2.5 text-gray-600" onclick="switchView('comms')">
+        <i class="fa-solid fa-paper-plane text-sm w-5 text-center text-purple-500"></i>
+        <span class="text-sm font-medium">Smart Comms</span>
+        <span class="ml-auto bg-purple-100 text-purple-700 text-xs font-bold px-2 py-0.5 rounded-full">4</span>
+      </div>
+      <div class="nav-item flex items-center gap-3 px-3 py-2.5 text-gray-600" onclick="switchView('insights')">
+        <i class="fa-solid fa-brain text-sm w-5 text-center text-indigo-500"></i>
+        <span class="text-sm font-medium">AI Insights</span>
+      </div>
+
+      <div class="pt-4 pb-1 px-2">
+        <div class="text-xs font-semibold text-gray-400 uppercase tracking-wider">Quick Links</div>
+      </div>
+      <div class="nav-item flex items-center gap-3 px-3 py-2.5 text-gray-600">
+        <i class="fa-solid fa-calendar-check text-sm w-5 text-center text-teal-500"></i>
+        <span class="text-sm font-medium">Appointments</span>
+      </div>
+      <div class="nav-item flex items-center gap-3 px-3 py-2.5 text-gray-600">
+        <i class="fa-solid fa-file-contract text-sm w-5 text-center text-gray-400"></i>
+        <span class="text-sm font-medium">Policies</span>
+      </div>
+      <div class="nav-item flex items-center gap-3 px-3 py-2.5 text-gray-600">
+        <i class="fa-solid fa-chart-line text-sm w-5 text-center text-gray-400"></i>
+        <span class="text-sm font-medium">Reports</span>
+      </div>
+    </nav>
+
+    <!-- Stella AI Trigger -->
+    <div class="p-4 border-t border-gray-100">
+      <button onclick="openAIPanel()" class="stella-btn w-full flex items-center gap-3 px-4 py-3 rounded-xl transition-all text-white">
+        <div class="relative w-7 h-7 bg-white bg-opacity-20 rounded-full flex items-center justify-center flex-shrink-0">
+          <i class="fa-solid fa-sparkles text-xs"></i>
+          <div class="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 bg-yellow-400 rounded-full notification-dot"></div>
+        </div>
+        <div class="text-left">
+          <div class="text-sm font-bold">Stella AI</div>
+          <div class="text-xs text-red-100">3 new insights</div>
+        </div>
+        <i class="fa-solid fa-chevron-right text-xs ml-auto opacity-70"></i>
+      </button>
+    </div>
+  </aside>
+
+  <!-- ===== MAIN AREA ===== -->
+  <div class="flex-1 flex flex-col overflow-hidden">
+
+    <!-- TOP BAR -->
+    <header class="top-bar h-16 flex items-center px-6 gap-4 flex-shrink-0">
+      <div>
+        <h1 id="page-title" class="text-gray-900 font-bold text-lg">Dashboard</h1>
+        <p id="page-sub" class="text-gray-500 text-xs">Monday, May 26, 2026</p>
+      </div>
+      <div class="ml-auto flex items-center gap-3">
+        <!-- Search -->
+        <div class="relative hidden md:block">
+          <i class="fa-solid fa-search absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-sm"></i>
+          <input type="text" placeholder="Search clients, leads..." class="bg-gray-100 rounded-lg pl-9 pr-4 py-2 text-sm text-gray-700 w-56 focus:outline-none focus:ring-2 focus:ring-red-300">
+        </div>
+        <!-- iPhone View Toggle -->
+        <button onclick="toggleIphoneView()" class="flex items-center gap-2 bg-gray-900 hover:bg-gray-700 text-white text-xs font-semibold px-4 py-2 rounded-full transition">
+          <i class="fa-brands fa-apple text-sm"></i>
+          iPhone View
+        </button>
+        <!-- Notification Bell -->
+        <button class="relative w-10 h-10 bg-gray-100 rounded-full flex items-center justify-center hover:bg-gray-200 transition" onclick="toggleNotifications()">
+          <i class="fa-solid fa-bell text-gray-600 text-sm"></i>
+          <div class="absolute -top-0.5 -right-0.5 w-5 h-5 bg-red-600 text-white text-xs font-bold rounded-full flex items-center justify-center">7</div>
+        </button>
+        <!-- Notifications Dropdown -->
+        <div id="notif-panel" class="hidden absolute top-16 right-6 w-80 bg-white rounded-xl shadow-2xl border border-gray-100 z-50">
+          <div class="p-4 border-b border-gray-100 flex items-center justify-between">
+            <span class="font-semibold text-gray-800">Notifications</span>
+            <span class="text-xs text-red-600 font-medium cursor-pointer">Mark all read</span>
+          </div>
+          <div class="max-h-80 overflow-y-auto">
+            <div class="flex items-start gap-3 p-4 hover:bg-gray-50 cursor-pointer border-b border-gray-50">
+              <div class="w-8 h-8 bg-red-100 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5">
+                <i class="fa-solid fa-triangle-exclamation text-red-600 text-xs"></i>
+              </div>
+              <div>
+                <p class="text-sm font-medium text-gray-800">Jennifer Martinez at critical churn risk</p>
+                <p class="text-xs text-gray-500 mt-0.5">Stella flagged competitor shopping behavior • 2m ago</p>
+              </div>
+            </div>
+            <div class="flex items-start gap-3 p-4 hover:bg-gray-50 cursor-pointer border-b border-gray-50">
+              <div class="w-8 h-8 bg-blue-100 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5">
+                <i class="fa-solid fa-user-plus text-blue-600 text-xs"></i>
+              </div>
+              <div>
+                <p class="text-sm font-medium text-gray-800">New hot lead: Emily Davis</p>
+                <p class="text-xs text-gray-500 mt-0.5">Business insurance inquiry via LinkedIn • 18m ago</p>
+              </div>
+            </div>
+            <div class="flex items-start gap-3 p-4 hover:bg-gray-50 cursor-pointer border-b border-gray-50">
+              <div class="w-8 h-8 bg-purple-100 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5">
+                <i class="fa-solid fa-paper-plane text-purple-600 text-xs"></i>
+              </div>
+              <div>
+                <p class="text-sm font-medium text-gray-800">Renewal reminder sent to 3 clients</p>
+                <p class="text-xs text-gray-500 mt-0.5">Stella auto-sent approved templates • 1h ago</p>
+              </div>
+            </div>
+            <div class="flex items-start gap-3 p-4 hover:bg-gray-50 cursor-pointer border-b border-gray-50">
+              <div class="w-8 h-8 bg-green-100 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5">
+                <i class="fa-solid fa-check text-green-600 text-xs"></i>
+              </div>
+              <div>
+                <p class="text-sm font-medium text-gray-800">David Thompson responded</p>
+                <p class="text-xs text-gray-500 mt-0.5">Interested in scheduling annual review • 2h ago</p>
+              </div>
+            </div>
+            <div class="flex items-start gap-3 p-4 hover:bg-gray-50 cursor-pointer">
+              <div class="w-8 h-8 bg-amber-100 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5">
+                <i class="fa-solid fa-calendar text-amber-600 text-xs"></i>
+              </div>
+              <div>
+                <p class="text-sm font-medium text-gray-800">12 policies renewing in 30 days</p>
+                <p class="text-xs text-gray-500 mt-0.5">Stella recommendation: proactive outreach • 3h ago</p>
+              </div>
+            </div>
+          </div>
+        </div>
+        <!-- Avatar -->
+        <div class="w-10 h-10 rounded-full bg-gradient-to-br from-red-400 to-red-700 flex items-center justify-center text-white font-bold text-sm cursor-pointer">MR</div>
+      </div>
+    </header>
+
+    <!-- CONTENT AREA -->
+    <main class="flex-1 overflow-y-auto p-6 scrollbar-hide">
+
+      <!-- ============================================================ -->
+      <!-- VIEW: DASHBOARD -->
+      <!-- ============================================================ -->
+      <div id="view-dashboard" class="view active">
+
+        <!-- Stella Banner -->
+        <div class="bg-gradient-to-r from-red-700 to-red-500 rounded-2xl p-5 mb-6 text-white flex items-start gap-4">
+          <div class="w-12 h-12 bg-white bg-opacity-20 rounded-xl flex items-center justify-center flex-shrink-0">
+            <i class="fa-solid fa-sparkles text-xl text-yellow-300"></i>
+          </div>
+          <div class="flex-1">
+            <div class="flex items-center gap-2 mb-1">
+              <span class="font-bold text-base">Stella's Morning Briefing</span>
+              <span class="bg-white bg-opacity-20 text-white text-xs px-2 py-0.5 rounded-full font-medium">AI Generated</span>
+            </div>
+            <p class="text-sm text-red-100 leading-relaxed">Good morning, Marcus. <strong class="text-white">5 clients are at elevated churn risk</strong> this week — Jennifer Martinez needs urgent attention (87% risk, renewal in 14 days). You have <strong class="text-white">8 warm leads</strong> in your pipeline and 4 AI-drafted messages ready to review. I've already sent 3 approved renewal reminders.</p>
+          </div>
+          <div class="flex gap-2 flex-shrink-0">
+            <button onclick="switchView('churn')" class="bg-white text-red-700 text-xs font-bold px-4 py-2 rounded-lg hover:bg-red-50 transition">View Risks</button>
+            <button onclick="openAIPanel()" class="bg-white bg-opacity-20 text-white text-xs font-medium px-4 py-2 rounded-lg hover:bg-opacity-30 transition">Ask Stella</button>
+          </div>
+        </div>
+
+        <!-- KPI Row -->
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+          <div class="kpi-card card-hover">
+            <div class="flex items-center justify-between mb-3">
+              <div class="w-10 h-10 bg-blue-50 rounded-xl flex items-center justify-center">
+                <i class="fa-solid fa-users text-blue-600"></i>
+              </div>
+              <span class="tag bg-green-100 text-green-700">+3 this mo.</span>
+            </div>
+            <div class="text-3xl font-black text-gray-900">247</div>
+            <div class="text-sm text-gray-500 mt-1">Active Clients</div>
+            <div class="mt-3 risk-bar"><div class="risk-fill bg-blue-400" style="width:78%"></div></div>
+          </div>
+
+          <div class="kpi-card card-hover">
+            <div class="flex items-center justify-between mb-3">
+              <div class="w-10 h-10 bg-red-50 rounded-xl flex items-center justify-center">
+                <i class="fa-solid fa-triangle-exclamation text-red-600"></i>
+              </div>
+              <span class="tag bg-red-100 text-red-700">Action needed</span>
+            </div>
+            <div class="text-3xl font-black text-gray-900">5</div>
+            <div class="text-sm text-gray-500 mt-1">At-Risk Clients</div>
+            <div class="mt-3 risk-bar"><div class="risk-fill bg-red-500" style="width:20%"></div></div>
+          </div>
+
+          <div class="kpi-card card-hover">
+            <div class="flex items-center justify-between mb-3">
+              <div class="w-10 h-10 bg-green-50 rounded-xl flex items-center justify-center">
+                <i class="fa-solid fa-dollar-sign text-green-600"></i>
+              </div>
+              <span class="tag bg-green-100 text-green-700">+12% vs last mo.</span>
+            </div>
+            <div class="text-3xl font-black text-gray-900">$84.2K</div>
+            <div class="text-sm text-gray-500 mt-1">Revenue (May)</div>
+            <div class="mt-3 risk-bar"><div class="risk-fill bg-green-500" style="width:84%"></div></div>
+          </div>
+
+          <div class="kpi-card card-hover">
+            <div class="flex items-center justify-between mb-3">
+              <div class="w-10 h-10 bg-purple-50 rounded-xl flex items-center justify-center">
+                <i class="fa-solid fa-funnel-dollar text-purple-600"></i>
+              </div>
+              <span class="tag bg-purple-100 text-purple-700">8 active</span>
+            </div>
+            <div class="text-3xl font-black text-gray-900">$31.5K</div>
+            <div class="text-sm text-gray-500 mt-1">Pipeline Value</div>
+            <div class="mt-3 risk-bar"><div class="risk-fill bg-purple-500" style="width:55%"></div></div>
+          </div>
+        </div>
+
+        <!-- Two Column: Chart + AI Actions -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-6">
+          <!-- Chart -->
+          <div class="lg:col-span-2 bg-white rounded-2xl p-6 shadow-sm">
+            <div class="flex items-center justify-between mb-4">
+              <div>
+                <h3 class="font-bold text-gray-900">Retention & Revenue Trend</h3>
+                <p class="text-xs text-gray-500 mt-0.5">Rolling 6-month view</p>
+              </div>
+              <div class="flex gap-4 text-xs text-gray-500">
+                <span class="flex items-center gap-1.5"><span class="w-3 h-1.5 rounded-full bg-red-500 inline-block"></span>Retention %</span>
+                <span class="flex items-center gap-1.5"><span class="w-3 h-1.5 rounded-full bg-blue-400 inline-block"></span>Revenue ($K)</span>
+              </div>
+            </div>
+            <canvas id="retentionChart" height="180"></canvas>
+          </div>
+
+          <!-- AI Pending Actions -->
+          <div class="bg-white rounded-2xl p-5 shadow-sm flex flex-col">
+            <div class="flex items-center gap-2 mb-4">
+              <div class="w-6 h-6 bg-yellow-100 rounded-full flex items-center justify-center flex-shrink-0">
+                <i class="fa-solid fa-clock text-yellow-600 text-xs"></i>
+              </div>
+              <h3 class="font-bold text-gray-900 text-sm">Stella — Pending Approval</h3>
+            </div>
+            <div class="space-y-3 flex-1">
+              <div class="p-3 bg-amber-50 rounded-xl border border-amber-100">
+                <p class="text-xs font-semibold text-gray-800 mb-1">Send loyalty offer to Robert Chen</p>
+                <p class="text-xs text-gray-500 mb-2">Missed payment detected + renewal in 21 days</p>
+                <div class="flex gap-2">
+                  <button class="action-btn text-xs py-1 px-3" onclick="approveAction(this,'Loyalty offer sent to Robert Chen')">Approve</button>
+                  <button class="action-btn ghost text-xs py-1 px-3">Edit</button>
+                </div>
+              </div>
+              <div class="p-3 bg-blue-50 rounded-xl border border-blue-100">
+                <p class="text-xs font-semibold text-gray-800 mb-1">Schedule intro call with Ashley Johnson</p>
+                <p class="text-xs text-gray-500 mb-2">Warm lead, 3 days since inquiry — timing optimal</p>
+                <div class="flex gap-2">
+                  <button class="action-btn text-xs py-1 px-3" onclick="approveAction(this,'Call scheduled with Ashley Johnson')">Approve</button>
+                  <button class="action-btn ghost text-xs py-1 px-3">Edit</button>
+                </div>
+              </div>
+              <div class="p-3 bg-red-50 rounded-xl border border-red-100">
+                <p class="text-xs font-semibold text-gray-800 mb-1">Send win-back offer to Jennifer Martinez</p>
+                <p class="text-xs text-gray-500 mb-2">Critical risk — 15% discount auth needed</p>
+                <div class="flex gap-2">
+                  <button class="action-btn text-xs py-1 px-3" onclick="approveAction(this,'Win-back offer sent to Jennifer Martinez')">Approve</button>
+                  <button class="action-btn ghost text-xs py-1 px-3">Decline</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Bottom Row: Activity Feed + Quick Contacts -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <!-- Stella Activity Feed -->
+          <div class="bg-white rounded-2xl p-5 shadow-sm">
+            <div class="flex items-center justify-between mb-4">
+              <h3 class="font-bold text-gray-900">Stella Activity Log</h3>
+              <span class="text-xs text-gray-500">Today</span>
+            </div>
+            <div class="space-y-3">
+              <div class="flex items-start gap-3">
+                <div class="timeline-dot bg-red-500 mt-1.5"></div>
+                <div>
+                  <p class="text-sm text-gray-800 font-medium">Flagged Jennifer Martinez — critical churn risk</p>
+                  <p class="text-xs text-gray-500">Competitor app usage detected • 8:14 AM</p>
+                </div>
+              </div>
+              <div class="flex items-start gap-3">
+                <div class="timeline-dot bg-green-500 mt-1.5"></div>
+                <div>
+                  <p class="text-sm text-gray-800 font-medium">Sent renewal reminder to Patricia Wong, Tom Ellis, Dana Kim</p>
+                  <p class="text-xs text-gray-500">Auto-sent (pre-approved template) • 8:00 AM</p>
+                </div>
+              </div>
+              <div class="flex items-start gap-3">
+                <div class="timeline-dot bg-blue-500 mt-1.5"></div>
+                <div>
+                  <p class="text-sm text-gray-800 font-medium">New hot lead scored: Emily Davis (94/100)</p>
+                  <p class="text-xs text-gray-500">LinkedIn inquiry — business insurance • 7:42 AM</p>
+                </div>
+              </div>
+              <div class="flex items-start gap-3">
+                <div class="timeline-dot bg-purple-500 mt-1.5"></div>
+                <div>
+                  <p class="text-sm text-gray-800 font-medium">Analyzed 143 behavioral signals across 247 accounts</p>
+                  <p class="text-xs text-gray-500">Daily risk scan complete • 6:00 AM</p>
+                </div>
+              </div>
+              <div class="flex items-start gap-3">
+                <div class="timeline-dot bg-amber-500 mt-1.5"></div>
+                <div>
+                  <p class="text-sm text-gray-800 font-medium">Drafted 4 personalized emails for your review</p>
+                  <p class="text-xs text-gray-500">Smart Comms queue updated • 6:05 AM</p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Top Urgent Contacts -->
+          <div class="bg-white rounded-2xl p-5 shadow-sm">
+            <div class="flex items-center justify-between mb-4">
+              <h3 class="font-bold text-gray-900">Today's Priority Contacts</h3>
+              <span class="text-xs font-medium text-red-600 cursor-pointer" onclick="switchView('churn')">View all →</span>
+            </div>
+            <div class="space-y-3">
+              <div class="flex items-center gap-3 p-3 bg-red-50 rounded-xl cursor-pointer hover:bg-red-100 transition" onclick="openClientModal('Jennifer Martinez', 87, 'critical')">
+                <div class="w-9 h-9 rounded-full bg-red-200 flex items-center justify-center text-red-800 font-bold text-sm flex-shrink-0">JM</div>
+                <div class="flex-1 min-w-0">
+                  <div class="flex items-center gap-2">
+                    <span class="text-sm font-semibold text-gray-900">Jennifer Martinez</span>
+                    <span class="tag badge-critical">87% risk</span>
+                  </div>
+                  <p class="text-xs text-gray-500 truncate">Auto renewal in 14 days · Competitor shopping</p>
+                </div>
+                <button class="action-btn text-xs py-1.5 px-3 flex-shrink-0" onclick="event.stopPropagation();openClientModal('Jennifer Martinez', 87, 'critical')">Act Now</button>
+              </div>
+              <div class="flex items-center gap-3 p-3 bg-amber-50 rounded-xl cursor-pointer hover:bg-amber-100 transition" onclick="openClientModal('Robert Chen', 73, 'high')">
+                <div class="w-9 h-9 rounded-full bg-amber-200 flex items-center justify-center text-amber-800 font-bold text-sm flex-shrink-0">RC</div>
+                <div class="flex-1 min-w-0">
+                  <div class="flex items-center gap-2">
+                    <span class="text-sm font-semibold text-gray-900">Robert Chen</span>
+                    <span class="tag badge-high">73% risk</span>
+                  </div>
+                  <p class="text-xs text-gray-500 truncate">Life policy · Missed payment last month</p>
+                </div>
+                <button class="action-btn outline text-xs py-1.5 px-3 flex-shrink-0" onclick="event.stopPropagation();openClientModal('Robert Chen', 73, 'high')">Review</button>
+              </div>
+              <div class="flex items-center gap-3 p-3 bg-gray-50 rounded-xl cursor-pointer hover:bg-gray-100 transition" onclick="openClientModal('Susan Williams', 68, 'high')">
+                <div class="w-9 h-9 rounded-full bg-gray-200 flex items-center justify-center text-gray-700 font-bold text-sm flex-shrink-0">SW</div>
+                <div class="flex-1 min-w-0">
+                  <div class="flex items-center gap-2">
+                    <span class="text-sm font-semibold text-gray-900">Susan Williams</span>
+                    <span class="tag badge-high">68% risk</span>
+                  </div>
+                  <p class="text-xs text-gray-500 truncate">Home policy · Recent move, address not updated</p>
+                </div>
+                <button class="action-btn outline text-xs py-1.5 px-3 flex-shrink-0">Review</button>
+              </div>
+              <div class="flex items-center gap-3 p-3 bg-blue-50 rounded-xl cursor-pointer hover:bg-blue-100 transition">
+                <div class="w-9 h-9 rounded-full bg-blue-200 flex items-center justify-center text-blue-800 font-bold text-sm flex-shrink-0">ED</div>
+                <div class="flex-1 min-w-0">
+                  <div class="flex items-center gap-2">
+                    <span class="text-sm font-semibold text-gray-900">Emily Davis</span>
+                    <span class="tag lead-hot">HOT LEAD</span>
+                  </div>
+                  <p class="text-xs text-gray-500 truncate">Business insurance · LinkedIn inquiry today</p>
+                </div>
+                <button class="action-btn text-xs py-1.5 px-3 flex-shrink-0" onclick="switchView('leads')">Connect</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div><!-- end dashboard -->
+
+      <!-- ============================================================ -->
+      <!-- VIEW: CHURN INTELLIGENCE -->
+      <!-- ============================================================ -->
+      <div id="view-churn" class="view">
+        <div class="flex items-center justify-between mb-6">
+          <div>
+            <p class="text-sm text-gray-500">Stella has identified <strong class="text-gray-800">5 clients</strong> with elevated churn risk. Sorted by urgency.</p>
+          </div>
+          <div class="flex gap-2">
+            <button class="action-btn outline">Export Report</button>
+            <button class="action-btn" onclick="bulkAction()"><i class="fa-solid fa-wand-magic-sparkles mr-1.5 text-xs"></i>AI Bulk Outreach</button>
+          </div>
+        </div>
+
+        <!-- Churn Summary Cards -->
+        <div class="grid grid-cols-4 gap-3 mb-6">
+          <div class="bg-white rounded-xl p-4 shadow-sm text-center">
+            <div class="text-2xl font-black text-red-600">1</div>
+            <div class="text-xs text-gray-500 mt-1">Critical (80%+)</div>
+          </div>
+          <div class="bg-white rounded-xl p-4 shadow-sm text-center">
+            <div class="text-2xl font-black text-amber-600">3</div>
+            <div class="text-xs text-gray-500 mt-1">High (60–79%)</div>
+          </div>
+          <div class="bg-white rounded-xl p-4 shadow-sm text-center">
+            <div class="text-2xl font-black text-yellow-600">1</div>
+            <div class="text-xs text-gray-500 mt-1">Medium (40–59%)</div>
+          </div>
+          <div class="bg-white rounded-xl p-4 shadow-sm text-center">
+            <div class="text-2xl font-black text-green-600">$142K</div>
+            <div class="text-xs text-gray-500 mt-1">Premium at Risk</div>
+          </div>
+        </div>
+
+        <!-- Client Risk List -->
+        <div class="space-y-4">
+
+          <!-- Jennifer Martinez -->
+          <div class="bg-white rounded-2xl shadow-sm overflow-hidden">
+            <div class="p-5">
+              <div class="flex items-start gap-4">
+                <div class="w-12 h-12 rounded-full bg-red-100 flex items-center justify-center text-red-700 font-bold flex-shrink-0">JM</div>
+                <div class="flex-1">
+                  <div class="flex items-center gap-3 flex-wrap">
+                    <h4 class="font-bold text-gray-900">Jennifer Martinez</h4>
+                    <span class="tag badge-critical">CRITICAL — 87%</span>
+                    <span class="tag bg-gray-100 text-gray-600">Auto + Home</span>
+                    <span class="tag bg-orange-100 text-orange-700">Renews in 14 days</span>
+                  </div>
+                  <p class="text-sm text-gray-500 mt-1">Client since 2018 · $4,200/yr premium · Last contact: 6 weeks ago</p>
+                  <div class="mt-3">
+                    <div class="flex items-center justify-between text-xs text-gray-500 mb-1">
+                      <span>Churn Risk Score</span><span class="font-bold text-red-600">87%</span>
+                    </div>
+                    <div class="risk-bar"><div class="risk-fill bg-red-500" style="width:87%"></div></div>
+                  </div>
+                  <!-- AI Reasoning -->
+                  <div class="mt-3 p-3 bg-red-50 rounded-xl">
+                    <p class="text-xs font-semibold text-red-700 mb-1"><i class="fa-solid fa-sparkles mr-1"></i>Stella's Analysis</p>
+                    <p class="text-xs text-gray-700 leading-relaxed">Jennifer searched "cheapest auto insurance 2026" 4 times this week. She opened a Geico comparison email on Friday and spent 12 minutes on their quote page. Her renewal is in 14 days — this is the critical intervention window. Recommend a loyalty discount offer within 48 hours.</p>
+                  </div>
+                </div>
+                <div class="flex flex-col gap-2 flex-shrink-0">
+                  <button class="action-btn text-xs py-2 px-4" onclick="openClientModal('Jennifer Martinez', 87, 'critical')"><i class="fa-solid fa-bolt mr-1"></i>Take Action</button>
+                  <button class="action-btn outline text-xs py-2 px-4" onclick="draftEmail('Jennifer Martinez')"><i class="fa-solid fa-envelope mr-1"></i>Draft Email</button>
+                  <button class="action-btn ghost text-xs py-2 px-4"><i class="fa-solid fa-phone mr-1"></i>Call Script</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Robert Chen -->
+          <div class="bg-white rounded-2xl shadow-sm overflow-hidden">
+            <div class="p-5">
+              <div class="flex items-start gap-4">
+                <div class="w-12 h-12 rounded-full bg-amber-100 flex items-center justify-center text-amber-700 font-bold flex-shrink-0">RC</div>
+                <div class="flex-1">
+                  <div class="flex items-center gap-3 flex-wrap">
+                    <h4 class="font-bold text-gray-900">Robert Chen</h4>
+                    <span class="tag badge-high">HIGH — 73%</span>
+                    <span class="tag bg-gray-100 text-gray-600">Life Insurance</span>
+                    <span class="tag bg-red-100 text-red-700">Missed payment</span>
+                  </div>
+                  <p class="text-sm text-gray-500 mt-1">Client since 2021 · $2,800/yr premium · Last contact: 3 weeks ago</p>
+                  <div class="mt-3">
+                    <div class="flex items-center justify-between text-xs text-gray-500 mb-1">
+                      <span>Churn Risk Score</span><span class="font-bold text-amber-600">73%</span>
+                    </div>
+                    <div class="risk-bar"><div class="risk-fill bg-amber-500" style="width:73%"></div></div>
+                  </div>
+                  <div class="mt-3 p-3 bg-amber-50 rounded-xl">
+                    <p class="text-xs font-semibold text-amber-700 mb-1"><i class="fa-solid fa-sparkles mr-1"></i>Stella's Analysis</p>
+                    <p class="text-xs text-gray-700 leading-relaxed">Robert missed his January premium and is 18 days past due. His bank account linked to autopay was changed last month — possible financial stress signal. A personal check-in call with a flexible payment plan option has a 71% resolution rate for this pattern.</p>
+                  </div>
+                </div>
+                <div class="flex flex-col gap-2 flex-shrink-0">
+                  <button class="action-btn text-xs py-2 px-4" onclick="openClientModal('Robert Chen', 73, 'high')"><i class="fa-solid fa-bolt mr-1"></i>Take Action</button>
+                  <button class="action-btn outline text-xs py-2 px-4" onclick="draftEmail('Robert Chen')"><i class="fa-solid fa-envelope mr-1"></i>Draft Email</button>
+                  <button class="action-btn ghost text-xs py-2 px-4"><i class="fa-solid fa-phone mr-1"></i>Call Script</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Susan Williams -->
+          <div class="bg-white rounded-2xl shadow-sm overflow-hidden">
+            <div class="p-5">
+              <div class="flex items-start gap-4">
+                <div class="w-12 h-12 rounded-full bg-gray-100 flex items-center justify-center text-gray-600 font-bold flex-shrink-0">SW</div>
+                <div class="flex-1">
+                  <div class="flex items-center gap-3 flex-wrap">
+                    <h4 class="font-bold text-gray-900">Susan Williams</h4>
+                    <span class="tag badge-high">HIGH — 68%</span>
+                    <span class="tag bg-gray-100 text-gray-600">Home Insurance</span>
+                    <span class="tag bg-blue-100 text-blue-700">Recently moved</span>
+                  </div>
+                  <p class="text-sm text-gray-500 mt-1">Client since 2019 · $3,100/yr premium · Address not updated</p>
+                  <div class="mt-3">
+                    <div class="flex items-center justify-between text-xs text-gray-500 mb-1">
+                      <span>Churn Risk Score</span><span class="font-bold text-amber-600">68%</span>
+                    </div>
+                    <div class="risk-bar"><div class="risk-fill bg-amber-400" style="width:68%"></div></div>
+                  </div>
+                  <div class="mt-3 p-3 bg-gray-50 rounded-xl">
+                    <p class="text-xs font-semibold text-gray-700 mb-1"><i class="fa-solid fa-sparkles mr-1"></i>Stella's Analysis</p>
+                    <p class="text-xs text-gray-700 leading-relaxed">USPS forwarding detected — Susan moved 3 weeks ago and hasn't updated her policy address. Clients who move and don't update policies churn at 2.4x the baseline rate. Reaching out to help with the transition and offer a home insurance review could secure her new property.</p>
+                  </div>
+                </div>
+                <div class="flex flex-col gap-2 flex-shrink-0">
+                  <button class="action-btn text-xs py-2 px-4"><i class="fa-solid fa-bolt mr-1"></i>Take Action</button>
+                  <button class="action-btn outline text-xs py-2 px-4"><i class="fa-solid fa-envelope mr-1"></i>Draft Email</button>
+                  <button class="action-btn ghost text-xs py-2 px-4"><i class="fa-solid fa-phone mr-1"></i>Call Script</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- David Thompson -->
+          <div class="bg-white rounded-2xl shadow-sm overflow-hidden">
+            <div class="p-5">
+              <div class="flex items-start gap-4">
+                <div class="w-12 h-12 rounded-full bg-gray-100 flex items-center justify-center text-gray-600 font-bold flex-shrink-0">DT</div>
+                <div class="flex-1">
+                  <div class="flex items-center gap-3 flex-wrap">
+                    <h4 class="font-bold text-gray-900">David Thompson</h4>
+                    <span class="tag badge-high">HIGH — 61%</span>
+                    <span class="tag bg-gray-100 text-gray-600">Auto + Life + Home</span>
+                    <span class="tag bg-gray-100 text-gray-600">No contact 8 mo.</span>
+                  </div>
+                  <p class="text-sm text-gray-500 mt-1">Client since 2015 · $6,400/yr premium · Bundle: 3 policies</p>
+                  <div class="mt-3">
+                    <div class="flex items-center justify-between text-xs text-gray-500 mb-1">
+                      <span>Churn Risk Score</span><span class="font-bold text-amber-500">61%</span>
+                    </div>
+                    <div class="risk-bar"><div class="risk-fill bg-amber-300" style="width:61%"></div></div>
+                  </div>
+                  <div class="mt-3 p-3 bg-gray-50 rounded-xl">
+                    <p class="text-xs font-semibold text-gray-700 mb-1"><i class="fa-solid fa-sparkles mr-1"></i>Stella's Analysis</p>
+                    <p class="text-xs text-gray-700 leading-relaxed">David is your highest-value client at risk. No agent contact in 8 months — he's likely feeling deprioritized. He has 3 policies bundled and just turned 52, which makes this ideal timing for a life insurance coverage review and potential umbrella policy upsell. Respond to his message today — he replied positively this morning.</p>
+                  </div>
+                </div>
+                <div class="flex flex-col gap-2 flex-shrink-0">
+                  <button class="action-btn text-xs py-2 px-4" onclick="approveAction(this, 'Annual review scheduled with David Thompson')"><i class="fa-solid fa-calendar mr-1"></i>Schedule Review</button>
+                  <button class="action-btn outline text-xs py-2 px-4"><i class="fa-solid fa-envelope mr-1"></i>Draft Email</button>
+                  <button class="action-btn ghost text-xs py-2 px-4"><i class="fa-solid fa-phone mr-1"></i>Call Script</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Maria Rodriguez -->
+          <div class="bg-white rounded-2xl shadow-sm overflow-hidden">
+            <div class="p-5">
+              <div class="flex items-start gap-4">
+                <div class="w-12 h-12 rounded-full bg-yellow-100 flex items-center justify-center text-yellow-700 font-bold flex-shrink-0">MR</div>
+                <div class="flex-1">
+                  <div class="flex items-center gap-3 flex-wrap">
+                    <h4 class="font-bold text-gray-900">Maria Rodriguez</h4>
+                    <span class="tag badge-medium">MEDIUM — 54%</span>
+                    <span class="tag bg-gray-100 text-gray-600">Auto Insurance</span>
+                    <span class="tag bg-red-100 text-red-700">Claim denied</span>
+                  </div>
+                  <p class="text-sm text-gray-500 mt-1">Client since 2022 · $1,900/yr premium · Claim #48291 denied</p>
+                  <div class="mt-3">
+                    <div class="flex items-center justify-between text-xs text-gray-500 mb-1">
+                      <span>Churn Risk Score</span><span class="font-bold text-yellow-600">54%</span>
+                    </div>
+                    <div class="risk-bar"><div class="risk-fill bg-yellow-400" style="width:54%"></div></div>
+                  </div>
+                  <div class="mt-3 p-3 bg-yellow-50 rounded-xl">
+                    <p class="text-xs font-semibold text-yellow-700 mb-1"><i class="fa-solid fa-sparkles mr-1"></i>Stella's Analysis</p>
+                    <p class="text-xs text-gray-700 leading-relaxed">Maria's minor fender-bender claim was denied last week. Claim denials cause a 2.1x spike in churn probability. A proactive empathetic call explaining the decision and exploring other coverage options could recover this relationship before she shops elsewhere.</p>
+                  </div>
+                </div>
+                <div class="flex flex-col gap-2 flex-shrink-0">
+                  <button class="action-btn text-xs py-2 px-4"><i class="fa-solid fa-bolt mr-1"></i>Take Action</button>
+                  <button class="action-btn outline text-xs py-2 px-4"><i class="fa-solid fa-envelope mr-1"></i>Draft Email</button>
+                  <button class="action-btn ghost text-xs py-2 px-4"><i class="fa-solid fa-phone mr-1"></i>Call Script</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </div><!-- end churn -->
+
+      <!-- ============================================================ -->
+      <!-- VIEW: LEAD PIPELINE -->
+      <!-- ============================================================ -->
+      <div id="view-leads" class="view">
+        <div class="flex items-center justify-between mb-6">
+          <p class="text-sm text-gray-500">Stella has scored and prioritized <strong class="text-gray-800">8 active leads</strong>. Pipeline value: <strong class="text-gray-800">$31,500/yr</strong></p>
+          <div class="flex gap-2">
+            <button class="action-btn ghost"><i class="fa-solid fa-filter mr-1.5 text-xs"></i>Filter</button>
+            <button class="action-btn"><i class="fa-solid fa-plus mr-1.5 text-xs"></i>Add Lead</button>
+          </div>
+        </div>
+
+        <!-- Pipeline Columns -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+
+          <!-- HOT -->
+          <div>
+            <div class="flex items-center gap-2 mb-3">
+              <div class="w-3 h-3 rounded-full bg-red-500"></div>
+              <h3 class="font-bold text-gray-700 text-sm uppercase tracking-wider">Hot Leads</h3>
+              <span class="ml-auto bg-red-100 text-red-700 text-xs font-bold px-2 py-0.5 rounded-full">3</span>
+            </div>
+            <div class="space-y-3">
+              <div class="bg-white rounded-2xl p-4 shadow-sm card-hover cursor-pointer">
+                <div class="flex items-center gap-2 mb-2">
+                  <div class="w-8 h-8 rounded-full bg-red-100 flex items-center justify-center text-red-700 font-bold text-xs flex-shrink-0">ED</div>
+                  <div>
+                    <p class="font-semibold text-gray-900 text-sm">Emily Davis</p>
+                    <p class="text-xs text-gray-500">Business Insurance</p>
+                  </div>
+                  <span class="ml-auto tag lead-hot">94/100</span>
+                </div>
+                <p class="text-xs text-gray-500 mb-2">LinkedIn inquiry · Today · Est. $5,200/yr</p>
+                <div class="p-2 bg-red-50 rounded-lg mb-3">
+                  <p class="text-xs text-gray-700"><i class="fa-solid fa-sparkles text-red-500 mr-1"></i>Stella: "Small business owner, 12 employees. Likely needs workers comp + liability. Optimal contact window: before 11 AM today."</p>
+                </div>
+                <div class="flex gap-2">
+                  <button class="action-btn text-xs py-1.5 flex-1"><i class="fa-solid fa-phone mr-1"></i>Call</button>
+                  <button class="action-btn outline text-xs py-1.5 flex-1"><i class="fa-solid fa-envelope mr-1"></i>Email</button>
+                </div>
+              </div>
+
+              <div class="bg-white rounded-2xl p-4 shadow-sm card-hover cursor-pointer">
+                <div class="flex items-center gap-2 mb-2">
+                  <div class="w-8 h-8 rounded-full bg-red-100 flex items-center justify-center text-red-700 font-bold text-xs flex-shrink-0">JW</div>
+                  <div>
+                    <p class="font-semibold text-gray-900 text-sm">James Wilson</p>
+                    <p class="text-xs text-gray-500">Home + Auto Bundle</p>
+                  </div>
+                  <span class="ml-auto tag lead-hot">88/100</span>
+                </div>
+                <p class="text-xs text-gray-500 mb-2">Referral: Patricia Wong · 2 days ago · Est. $4,800/yr</p>
+                <div class="p-2 bg-red-50 rounded-lg mb-3">
+                  <p class="text-xs text-gray-700"><i class="fa-solid fa-sparkles text-red-500 mr-1"></i>Stella: "First-time homebuyer. Referred by your loyal 8-year client. Mention Patricia by name — referral conversion rate: 64%."</p>
+                </div>
+                <div class="flex gap-2">
+                  <button class="action-btn text-xs py-1.5 flex-1"><i class="fa-solid fa-phone mr-1"></i>Call</button>
+                  <button class="action-btn outline text-xs py-1.5 flex-1"><i class="fa-solid fa-envelope mr-1"></i>Email</button>
+                </div>
+              </div>
+
+              <div class="bg-white rounded-2xl p-4 shadow-sm card-hover cursor-pointer">
+                <div class="flex items-center gap-2 mb-2">
+                  <div class="w-8 h-8 rounded-full bg-red-100 flex items-center justify-center text-red-700 font-bold text-xs flex-shrink-0">TN</div>
+                  <div>
+                    <p class="font-semibold text-gray-900 text-sm">Thomas Nguyen</p>
+                    <p class="text-xs text-gray-500">Life + Disability</p>
+                  </div>
+                  <span class="ml-auto tag lead-hot">82/100</span>
+                </div>
+                <p class="text-xs text-gray-500 mb-2">Website form · Yesterday · Est. $3,600/yr</p>
+                <div class="p-2 bg-red-50 rounded-lg mb-3">
+                  <p class="text-xs text-gray-700"><i class="fa-solid fa-sparkles text-red-500 mr-1"></i>Stella: "New father (2 mo. old). Life insurance intent score very high. Time-sensitive — new parents decide within 30 days."</p>
+                </div>
+                <div class="flex gap-2">
+                  <button class="action-btn text-xs py-1.5 flex-1"><i class="fa-solid fa-phone mr-1"></i>Call</button>
+                  <button class="action-btn outline text-xs py-1.5 flex-1"><i class="fa-solid fa-envelope mr-1"></i>Email</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- WARM -->
+          <div>
+            <div class="flex items-center gap-2 mb-3">
+              <div class="w-3 h-3 rounded-full bg-amber-400"></div>
+              <h3 class="font-bold text-gray-700 text-sm uppercase tracking-wider">Warm Leads</h3>
+              <span class="ml-auto bg-amber-100 text-amber-700 text-xs font-bold px-2 py-0.5 rounded-full">3</span>
+            </div>
+            <div class="space-y-3">
+              <div class="bg-white rounded-2xl p-4 shadow-sm card-hover cursor-pointer">
+                <div class="flex items-center gap-2 mb-2">
+                  <div class="w-8 h-8 rounded-full bg-amber-100 flex items-center justify-center text-amber-700 font-bold text-xs flex-shrink-0">AJ</div>
+                  <div>
+                    <p class="font-semibold text-gray-900 text-sm">Ashley Johnson</p>
+                    <p class="text-xs text-gray-500">Life Insurance</p>
+                  </div>
+                  <span class="ml-auto tag lead-warm">71/100</span>
+                </div>
+                <p class="text-xs text-gray-500 mb-2">Website form · 3 days ago · Est. $2,400/yr</p>
+                <div class="p-2 bg-amber-50 rounded-lg mb-3">
+                  <p class="text-xs text-gray-700"><i class="fa-solid fa-sparkles text-amber-500 mr-1"></i>Stella: "Opened your intro email twice but hasn't replied. Recommend a follow-up with a specific quote — optimal time: Tuesday 10 AM."</p>
+                </div>
+                <button class="action-btn outline w-full text-xs py-1.5" onclick="approveAction(this, 'Follow-up scheduled for Ashley Johnson — Tuesday 10 AM')"><i class="fa-solid fa-calendar mr-1"></i>Schedule Follow-Up</button>
+              </div>
+
+              <div class="bg-white rounded-2xl p-4 shadow-sm card-hover cursor-pointer">
+                <div class="flex items-center gap-2 mb-2">
+                  <div class="w-8 h-8 rounded-full bg-amber-100 flex items-center justify-center text-amber-700 font-bold text-xs flex-shrink-0">MB</div>
+                  <div>
+                    <p class="font-semibold text-gray-900 text-sm">Michael Brown</p>
+                    <p class="text-xs text-gray-500">Auto Insurance</p>
+                  </div>
+                  <span class="ml-auto tag lead-warm">65/100</span>
+                </div>
+                <p class="text-xs text-gray-500 mb-2">Cold call follow-up · 5 days ago · Est. $1,800/yr</p>
+                <div class="p-2 bg-amber-50 rounded-lg mb-3">
+                  <p class="text-xs text-gray-700"><i class="fa-solid fa-sparkles text-amber-500 mr-1"></i>Stella: "Currently with Progressive, renewal in 45 days. Send a comparison quote — our rate is ~12% lower for his profile."</p>
+                </div>
+                <button class="action-btn outline w-full text-xs py-1.5"><i class="fa-solid fa-file-invoice mr-1"></i>Generate Quote</button>
+              </div>
+
+              <div class="bg-white rounded-2xl p-4 shadow-sm card-hover cursor-pointer">
+                <div class="flex items-center gap-2 mb-2">
+                  <div class="w-8 h-8 rounded-full bg-amber-100 flex items-center justify-center text-amber-700 font-bold text-xs flex-shrink-0">LP</div>
+                  <div>
+                    <p class="font-semibold text-gray-900 text-sm">Linda Park</p>
+                    <p class="text-xs text-gray-500">Renters + Auto</p>
+                  </div>
+                  <span class="ml-auto tag lead-warm">58/100</span>
+                </div>
+                <p class="text-xs text-gray-500 mb-2">Referral · 1 week ago · Est. $2,100/yr</p>
+                <div class="p-2 bg-amber-50 rounded-lg mb-3">
+                  <p class="text-xs text-gray-700"><i class="fa-solid fa-sparkles text-amber-500 mr-1"></i>Stella: "Graduate student, new apartment. Price-sensitive. Lead with bundle discount angle — saves 18% vs separate policies."</p>
+                </div>
+                <button class="action-btn outline w-full text-xs py-1.5"><i class="fa-solid fa-envelope mr-1"></i>Send Bundle Offer</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- NURTURE -->
+          <div>
+            <div class="flex items-center gap-2 mb-3">
+              <div class="w-3 h-3 rounded-full bg-blue-400"></div>
+              <h3 class="font-bold text-gray-700 text-sm uppercase tracking-wider">Nurture</h3>
+              <span class="ml-auto bg-blue-100 text-blue-700 text-xs font-bold px-2 py-0.5 rounded-full">2</span>
+            </div>
+            <div class="space-y-3">
+              <div class="bg-white rounded-2xl p-4 shadow-sm card-hover cursor-pointer">
+                <div class="flex items-center gap-2 mb-2">
+                  <div class="w-8 h-8 rounded-full bg-blue-100 flex items-center justify-center text-blue-700 font-bold text-xs flex-shrink-0">KL</div>
+                  <div>
+                    <p class="font-semibold text-gray-900 text-sm">Kevin Lee</p>
+                    <p class="text-xs text-gray-500">Renters Insurance</p>
+                  </div>
+                  <span class="ml-auto tag lead-cold">38/100</span>
+                </div>
+                <p class="text-xs text-gray-500 mb-2">Inbound form · 3 weeks ago · Est. $900/yr</p>
+                <div class="p-2 bg-blue-50 rounded-lg mb-3">
+                  <p class="text-xs text-gray-700"><i class="fa-solid fa-sparkles text-blue-500 mr-1"></i>Stella: "Low intent score but young renter — high lifetime value potential. Enroll in drip sequence. Touch in 2 weeks."</p>
+                </div>
+                <button class="action-btn ghost w-full text-xs py-1.5"><i class="fa-solid fa-rotate mr-1"></i>Add to Drip Sequence</button>
+              </div>
+
+              <div class="bg-white rounded-2xl p-4 shadow-sm card-hover cursor-pointer">
+                <div class="flex items-center gap-2 mb-2">
+                  <div class="w-8 h-8 rounded-full bg-blue-100 flex items-center justify-center text-blue-700 font-bold text-xs flex-shrink-0">SR</div>
+                  <div>
+                    <p class="font-semibold text-gray-900 text-sm">Sandra Rivera</p>
+                    <p class="text-xs text-gray-500">Home Insurance</p>
+                  </div>
+                  <span class="ml-auto tag lead-cold">29/100</span>
+                </div>
+                <p class="text-xs text-gray-500 mb-2">Cold outreach · 1 month ago · Est. $3,300/yr</p>
+                <div class="p-2 bg-blue-50 rounded-lg mb-3">
+                  <p class="text-xs text-gray-700"><i class="fa-solid fa-sparkles text-blue-500 mr-1"></i>Stella: "Homeowner in flood zone — her current insurer doesn't offer flood coverage. This is a gap she likely doesn't know about. High potential if you educate first."</p>
+                </div>
+                <button class="action-btn ghost w-full text-xs py-1.5"><i class="fa-solid fa-lightbulb mr-1"></i>Send Education Content</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div><!-- end leads -->
+
+      <!-- ============================================================ -->
+      <!-- VIEW: SMART COMMS -->
+      <!-- ============================================================ -->
+      <div id="view-comms" class="view">
+        <div class="flex items-center justify-between mb-6">
+          <p class="text-sm text-gray-500">Stella has drafted <strong class="text-gray-800">4 personalized messages</strong> for your review. Auto-send is ON for approved templates.</p>
+          <div class="flex gap-2">
+            <button class="action-btn ghost"><i class="fa-solid fa-sliders mr-1.5 text-xs"></i>Auto-Send Settings</button>
+            <button class="action-btn"><i class="fa-solid fa-wand-magic-sparkles mr-1.5 text-xs"></i>Draft New</button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+          <!-- Draft Queue -->
+          <div class="lg:col-span-2 space-y-4">
+            <h3 class="font-bold text-gray-800 text-sm uppercase tracking-wider text-gray-500">Pending Review — 4 Drafts</h3>
+
+            <div class="bg-white rounded-2xl shadow-sm p-5">
+              <div class="flex items-start justify-between gap-4 mb-3">
+                <div>
+                  <div class="flex items-center gap-2 mb-1">
+                    <span class="font-bold text-gray-900 text-sm">Win-Back Offer — Jennifer Martinez</span>
+                    <span class="tag badge-critical">URGENT</span>
+                  </div>
+                  <p class="text-xs text-gray-500">Subject: "Jennifer, we want to keep you — exclusive offer inside"</p>
+                </div>
+                <span class="tag bg-purple-100 text-purple-700 flex-shrink-0">AI Drafted</span>
+              </div>
+              <div class="bg-gray-50 rounded-xl p-4 mb-4 text-sm text-gray-700 leading-relaxed">
+                <p>Hi Jennifer,</p>
+                <br>
+                <p>I noticed your auto policy renewal is coming up in just two weeks, and I want to make sure we're still the right fit for you. As a valued State Farm client since 2018, I'd like to offer you a <strong>loyalty rate review</strong> — many clients in your situation save an average of $340/year.</p>
+                <br>
+                <p>Can we schedule a quick 15-minute call this week? I'll personally walk you through options and make sure your coverage still matches your life today.</p>
+                <br>
+                <p>Like a good neighbor,<br><strong>Marcus Reynolds</strong></p>
+              </div>
+              <div class="flex gap-2">
+                <button class="action-btn flex-1 text-sm py-2" onclick="approveAction(this, 'Win-back email sent to Jennifer Martinez')"><i class="fa-solid fa-paper-plane mr-1.5"></i>Send Now</button>
+                <button class="action-btn outline text-sm py-2 px-4"><i class="fa-solid fa-pen mr-1.5"></i>Edit</button>
+                <button class="action-btn ghost text-sm py-2 px-4"><i class="fa-solid fa-trash mr-1.5"></i>Discard</button>
+              </div>
+            </div>
+
+            <div class="bg-white rounded-2xl shadow-sm p-5">
+              <div class="flex items-start justify-between gap-4 mb-3">
+                <div>
+                  <div class="flex items-center gap-2 mb-1">
+                    <span class="font-bold text-gray-900 text-sm">Payment Plan Offer — Robert Chen</span>
+                    <span class="tag badge-high">HIGH</span>
+                  </div>
+                  <p class="text-xs text-gray-500">Subject: "Robert, let's make your coverage work for you"</p>
+                </div>
+                <span class="tag bg-purple-100 text-purple-700 flex-shrink-0">AI Drafted</span>
+              </div>
+              <div class="bg-gray-50 rounded-xl p-4 mb-4 text-sm text-gray-700 leading-relaxed">
+                <p>Hi Robert,</p>
+                <br>
+                <p>I wanted to personally reach out regarding your life insurance policy. I noticed there may have been a hiccup with your recent payment, and I want to make sure we find a solution that works for you.</p>
+                <br>
+                <p>We offer flexible payment schedules — including bi-weekly and quarterly options — and I'd love to review your policy together to ensure your family stays protected. Let me know a good time to connect.</p>
+              </div>
+              <div class="flex gap-2">
+                <button class="action-btn flex-1 text-sm py-2" onclick="approveAction(this, 'Payment plan email sent to Robert Chen')"><i class="fa-solid fa-paper-plane mr-1.5"></i>Send Now</button>
+                <button class="action-btn outline text-sm py-2 px-4"><i class="fa-solid fa-pen mr-1.5"></i>Edit</button>
+                <button class="action-btn ghost text-sm py-2 px-4">Discard</button>
+              </div>
+            </div>
+
+            <div class="bg-white rounded-2xl shadow-sm p-5">
+              <div class="flex items-start justify-between gap-4 mb-3">
+                <div>
+                  <div class="flex items-center gap-2 mb-1">
+                    <span class="font-bold text-gray-900 text-sm">Move Welcome — Susan Williams</span>
+                    <span class="tag badge-medium">MEDIUM</span>
+                  </div>
+                  <p class="text-xs text-gray-500">Subject: "Congrats on the new home, Susan! A quick note from me"</p>
+                </div>
+                <span class="tag bg-purple-100 text-purple-700 flex-shrink-0">AI Drafted</span>
+              </div>
+              <div class="bg-gray-50 rounded-xl p-4 mb-4 text-sm text-gray-700 leading-relaxed">
+                <p>Hi Susan, congrats on the move! I'd love to help update your home policy and make sure your new place is fully covered. It also gives us a great reason to do a quick coverage review — moving is one of the biggest life changes that affects your insurance needs...</p>
+              </div>
+              <div class="flex gap-2">
+                <button class="action-btn flex-1 text-sm py-2" onclick="approveAction(this, 'Move welcome email sent to Susan Williams')"><i class="fa-solid fa-paper-plane mr-1.5"></i>Send Now</button>
+                <button class="action-btn outline text-sm py-2 px-4"><i class="fa-solid fa-pen mr-1.5"></i>Edit</button>
+                <button class="action-btn ghost text-sm py-2 px-4">Discard</button>
+              </div>
+            </div>
+
+            <div class="bg-white rounded-2xl shadow-sm p-5">
+              <div class="flex items-start justify-between gap-4 mb-3">
+                <div>
+                  <div class="flex items-center gap-2 mb-1">
+                    <span class="font-bold text-gray-900 text-sm">Lead Intro — Emily Davis</span>
+                    <span class="tag lead-hot">HOT LEAD</span>
+                  </div>
+                  <p class="text-xs text-gray-500">Subject: "Emily, protecting your business — let's talk"</p>
+                </div>
+                <span class="tag bg-purple-100 text-purple-700 flex-shrink-0">AI Drafted</span>
+              </div>
+              <div class="bg-gray-50 rounded-xl p-4 mb-4 text-sm text-gray-700 leading-relaxed">
+                <p>Hi Emily, I saw your inquiry about business insurance — with 12 employees, you're at a stage where the right coverage can be a real competitive advantage. I'd love to put together a custom package for you...</p>
+              </div>
+              <div class="flex gap-2">
+                <button class="action-btn flex-1 text-sm py-2" onclick="approveAction(this, 'Intro email sent to Emily Davis')"><i class="fa-solid fa-paper-plane mr-1.5"></i>Send Now</button>
+                <button class="action-btn outline text-sm py-2 px-4"><i class="fa-solid fa-pen mr-1.5"></i>Edit</button>
+                <button class="action-btn ghost text-sm py-2 px-4">Discard</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right: Stats + Auto-sent -->
+          <div class="space-y-4">
+            <div class="bg-white rounded-2xl p-5 shadow-sm">
+              <h4 class="font-bold text-gray-800 mb-4 text-sm">Comms This Month</h4>
+              <div class="space-y-3">
+                <div class="flex items-center justify-between">
+                  <span class="text-sm text-gray-600">Auto-sent by Stella</span>
+                  <span class="font-bold text-gray-900">47</span>
+                </div>
+                <div class="risk-bar"><div class="risk-fill bg-purple-400" style="width:78%"></div></div>
+                <div class="flex items-center justify-between">
+                  <span class="text-sm text-gray-600">Manually sent</span>
+                  <span class="font-bold text-gray-900">13</span>
+                </div>
+                <div class="risk-bar"><div class="risk-fill bg-blue-400" style="width:22%"></div></div>
+                <div class="flex items-center justify-between">
+                  <span class="text-sm text-gray-600">Open rate</span>
+                  <span class="font-bold text-green-600">68%</span>
+                </div>
+                <div class="flex items-center justify-between">
+                  <span class="text-sm text-gray-600">Response rate</span>
+                  <span class="font-bold text-green-600">31%</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="bg-white rounded-2xl p-5 shadow-sm">
+              <h4 class="font-bold text-gray-800 mb-3 text-sm">Auto-Send Rules</h4>
+              <div class="space-y-3">
+                <div class="flex items-center justify-between">
+                  <div>
+                    <p class="text-xs font-medium text-gray-800">Renewal reminders (30/14/7 day)</p>
+                    <p class="text-xs text-gray-500">Auto-sends approved template</p>
+                  </div>
+                  <div class="w-10 h-6 bg-green-500 rounded-full relative cursor-pointer flex-shrink-0">
+                    <div class="w-4 h-4 bg-white rounded-full absolute top-1 right-1 shadow"></div>
+                  </div>
+                </div>
+                <div class="flex items-center justify-between">
+                  <div>
+                    <p class="text-xs font-medium text-gray-800">Birthday greetings</p>
+                    <p class="text-xs text-gray-500">Personalized message</p>
+                  </div>
+                  <div class="w-10 h-6 bg-green-500 rounded-full relative cursor-pointer flex-shrink-0">
+                    <div class="w-4 h-4 bg-white rounded-full absolute top-1 right-1 shadow"></div>
+                  </div>
+                </div>
+                <div class="flex items-center justify-between">
+                  <div>
+                    <p class="text-xs font-medium text-gray-800">Win-back offers</p>
+                    <p class="text-xs text-gray-500">Requires approval</p>
+                  </div>
+                  <div class="w-10 h-6 bg-gray-300 rounded-full relative cursor-pointer flex-shrink-0">
+                    <div class="w-4 h-4 bg-white rounded-full absolute top-1 left-1 shadow"></div>
+                  </div>
+                </div>
+                <div class="flex items-center justify-between">
+                  <div>
+                    <p class="text-xs font-medium text-gray-800">Lead follow-ups</p>
+                    <p class="text-xs text-gray-500">Requires approval</p>
+                  </div>
+                  <div class="w-10 h-6 bg-gray-300 rounded-full relative cursor-pointer flex-shrink-0">
+                    <div class="w-4 h-4 bg-white rounded-full absolute top-1 left-1 shadow"></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="bg-white rounded-2xl p-5 shadow-sm">
+              <h4 class="font-bold text-gray-800 mb-3 text-sm">Recent Auto-Sent</h4>
+              <div class="space-y-2">
+                <div class="flex items-center gap-2">
+                  <i class="fa-solid fa-check-circle text-green-500 text-xs"></i>
+                  <p class="text-xs text-gray-700">Renewal reminder → Patricia Wong</p>
+                </div>
+                <div class="flex items-center gap-2">
+                  <i class="fa-solid fa-check-circle text-green-500 text-xs"></i>
+                  <p class="text-xs text-gray-700">Renewal reminder → Tom Ellis</p>
+                </div>
+                <div class="flex items-center gap-2">
+                  <i class="fa-solid fa-check-circle text-green-500 text-xs"></i>
+                  <p class="text-xs text-gray-700">Renewal reminder → Dana Kim</p>
+                </div>
+                <div class="flex items-center gap-2">
+                  <i class="fa-solid fa-check-circle text-green-500 text-xs"></i>
+                  <p class="text-xs text-gray-700">Birthday message → Alan Foster</p>
+                </div>
+                <div class="flex items-center gap-2">
+                  <i class="fa-solid fa-check-circle text-green-500 text-xs"></i>
+                  <p class="text-xs text-gray-700">Birthday message → Cheryl Banks</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div><!-- end comms -->
+
+      <!-- ============================================================ -->
+      <!-- VIEW: AI INSIGHTS -->
+      <!-- ============================================================ -->
+      <div id="view-insights" class="view">
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+          <!-- Insights Feed -->
+          <div class="lg:col-span-2 space-y-4">
+            <h3 class="font-bold text-gray-800">Stella's Proactive Insights</h3>
+
+            <div class="bg-white rounded-2xl p-5 shadow-sm">
+              <div class="flex items-start gap-3">
+                <div class="w-10 h-10 bg-red-50 rounded-xl flex items-center justify-center flex-shrink-0">
+                  <i class="fa-solid fa-chart-line-down text-red-600"></i>
+                </div>
+                <div class="flex-1">
+                  <div class="flex items-center gap-2 mb-1">
+                    <span class="font-bold text-gray-900 text-sm">Churn Season Alert</span>
+                    <span class="tag badge-critical">Critical</span>
+                    <span class="text-xs text-gray-400 ml-auto">Now</span>
+                  </div>
+                  <p class="text-sm text-gray-700 leading-relaxed">June–July historically shows your highest churn rate (avg. 8.4%). With 12 renewals in the next 30 days, proactive outreach over the next 2 weeks could protect an estimated $38,400 in annual premium. I've pre-drafted renewal messages for all 12 clients.</p>
+                  <div class="flex gap-2 mt-3">
+                    <button class="action-btn text-xs py-2 px-4" onclick="approveAction(this,'Renewal campaign approved — 12 clients queued')"><i class="fa-solid fa-paper-plane mr-1"></i>Launch Renewal Campaign</button>
+                    <button class="action-btn outline text-xs py-2 px-4">View 12 Clients</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="bg-white rounded-2xl p-5 shadow-sm">
+              <div class="flex items-start gap-3">
+                <div class="w-10 h-10 bg-blue-50 rounded-xl flex items-center justify-center flex-shrink-0">
+                  <i class="fa-solid fa-arrow-up text-blue-600"></i>
+                </div>
+                <div class="flex-1">
+                  <div class="flex items-center gap-2 mb-1">
+                    <span class="font-bold text-gray-900 text-sm">Upsell Opportunity — David Thompson</span>
+                    <span class="tag lead-hot">High Value</span>
+                    <span class="text-xs text-gray-400 ml-auto">2h ago</span>
+                  </div>
+                  <p class="text-sm text-gray-700 leading-relaxed">David just turned 52 and has a net worth of ~$800K (estimated). He has auto, life, and home but no umbrella policy. Clients at his asset level who add umbrella coverage add $1,200–1,800/yr on average. This is an ideal annual review moment.</p>
+                  <div class="flex gap-2 mt-3">
+                    <button class="action-btn text-xs py-2 px-4"><i class="fa-solid fa-file-invoice mr-1"></i>Generate Umbrella Quote</button>
+                    <button class="action-btn outline text-xs py-2 px-4">Schedule Review</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="bg-white rounded-2xl p-5 shadow-sm">
+              <div class="flex items-start gap-3">
+                <div class="w-10 h-10 bg-green-50 rounded-xl flex items-center justify-center flex-shrink-0">
+                  <i class="fa-solid fa-people-arrows text-green-600"></i>
+                </div>
+                <div class="flex-1">
+                  <div class="flex items-center gap-2 mb-1">
+                    <span class="font-bold text-gray-900 text-sm">Referral Opportunity — 3 Loyal Clients</span>
+                    <span class="tag bg-green-100 text-green-700">Growth</span>
+                    <span class="text-xs text-gray-400 ml-auto">Today</span>
+                  </div>
+                  <p class="text-sm text-gray-700 leading-relaxed">Patricia Wong (8 yrs), Alan Foster (11 yrs), and Grace Yoon (6 yrs) have NPS scores above 9 and haven't been asked for referrals in over a year. A personalized ask from you has a 34% referral conversion rate for clients in this segment. Potential: 1–2 new policies.</p>
+                  <div class="flex gap-2 mt-3">
+                    <button class="action-btn text-xs py-2 px-4" onclick="approveAction(this, 'Referral requests sent to 3 loyal clients')"><i class="fa-solid fa-share-nodes mr-1"></i>Send Referral Requests</button>
+                    <button class="action-btn outline text-xs py-2 px-4">Customize Messages</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="bg-white rounded-2xl p-5 shadow-sm">
+              <div class="flex items-start gap-3">
+                <div class="w-10 h-10 bg-purple-50 rounded-xl flex items-center justify-center flex-shrink-0">
+                  <i class="fa-solid fa-robot text-purple-600"></i>
+                </div>
+                <div class="flex-1">
+                  <div class="flex items-center gap-2 mb-1">
+                    <span class="font-bold text-gray-900 text-sm">Market Signal — Auto Rate Drop</span>
+                    <span class="tag bg-purple-100 text-purple-700">Market Intel</span>
+                    <span class="text-xs text-gray-400 ml-auto">3h ago</span>
+                  </div>
+                  <p class="text-sm text-gray-700 leading-relaxed">State Farm's Q2 rate adjustments result in an average 7% reduction for clean-record drivers in your ZIP codes. 31 of your clients with clean records could see lower premiums. Proactive notifications could boost loyalty and reduce churn — clients rarely churn when you save them money first.</p>
+                  <div class="flex gap-2 mt-3">
+                    <button class="action-btn text-xs py-2 px-4" onclick="approveAction(this, 'Rate drop notifications queued for 31 clients')"><i class="fa-solid fa-tag mr-1"></i>Notify 31 Clients</button>
+                    <button class="action-btn outline text-xs py-2 px-4">Preview Message</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Stella Stats Sidebar -->
+          <div class="space-y-4">
+            <div class="bg-gradient-to-br from-red-600 to-red-800 rounded-2xl p-5 text-white">
+              <div class="flex items-center gap-3 mb-4">
+                <div class="w-10 h-10 bg-white bg-opacity-20 rounded-xl flex items-center justify-center">
+                  <i class="fa-solid fa-sparkles text-yellow-300"></i>
+                </div>
+                <div>
+                  <p class="font-bold">Stella AI</p>
+                  <p class="text-xs text-red-200">Active • Real-time monitoring</p>
+                </div>
+              </div>
+              <div class="space-y-3">
+                <div class="flex justify-between text-sm">
+                  <span class="text-red-200">Signals analyzed today</span>
+                  <span class="font-bold">1,847</span>
+                </div>
+                <div class="flex justify-between text-sm">
+                  <span class="text-red-200">Accounts monitored</span>
+                  <span class="font-bold">247</span>
+                </div>
+                <div class="flex justify-between text-sm">
+                  <span class="text-red-200">Actions taken (auto)</span>
+                  <span class="font-bold">8</span>
+                </div>
+                <div class="flex justify-between text-sm">
+                  <span class="text-red-200">Revenue protected (est.)</span>
+                  <span class="font-bold">$14,200</span>
+                </div>
+              </div>
+              <button onclick="openAIPanel()" class="w-full mt-4 bg-white text-red-700 text-sm font-bold py-2.5 rounded-xl hover:bg-red-50 transition">Chat with Stella</button>
+            </div>
+
+            <div class="bg-white rounded-2xl p-5 shadow-sm">
+              <h4 class="font-bold text-gray-800 mb-3 text-sm">Stella's Performance</h4>
+              <div class="space-y-2">
+                <div class="flex justify-between text-sm">
+                  <span class="text-gray-500">Churn prevented (90 days)</span>
+                  <span class="font-bold text-green-600">11 clients</span>
+                </div>
+                <div class="flex justify-between text-sm">
+                  <span class="text-gray-500">Premium retained</span>
+                  <span class="font-bold text-green-600">$47,800</span>
+                </div>
+                <div class="flex justify-between text-sm">
+                  <span class="text-gray-500">Leads assisted</span>
+                  <span class="font-bold text-blue-600">23</span>
+                </div>
+                <div class="flex justify-between text-sm">
+                  <span class="text-gray-500">Emails sent (auto)</span>
+                  <span class="font-bold text-purple-600">134</span>
+                </div>
+                <div class="flex justify-between text-sm">
+                  <span class="text-gray-500">Hours saved (est.)</span>
+                  <span class="font-bold text-gray-800">31 hrs</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div><!-- end insights -->
+
+    </main>
+  </div>
+</div>
+
+<!-- ===== AI COPILOT PANEL (Stella) ===== -->
+<div id="ai-panel" class="ai-panel fixed right-0 top-0 h-full w-96 bg-white shadow-2xl z-50 flex flex-col">
+  <div class="bg-gradient-to-r from-red-700 to-red-500 p-5 flex items-center gap-3">
+    <div class="w-10 h-10 bg-white bg-opacity-20 rounded-full flex items-center justify-center">
+      <i class="fa-solid fa-sparkles text-yellow-300"></i>
+    </div>
+    <div>
+      <p class="text-white font-bold">Stella AI Copilot</p>
+      <p class="text-red-200 text-xs">Always on · Monitoring 247 accounts</p>
+    </div>
+    <button onclick="closeAIPanel()" class="ml-auto text-white opacity-70 hover:opacity-100">
+      <i class="fa-solid fa-xmark text-lg"></i>
+    </button>
+  </div>
+
+  <!-- Chat Area -->
+  <div id="chat-messages" class="flex-1 overflow-y-auto p-4 space-y-4 scrollbar-hide">
+    <div class="flex items-start gap-2">
+      <div class="w-8 h-8 bg-red-100 rounded-full flex items-center justify-center flex-shrink-0">
+        <i class="fa-solid fa-sparkles text-red-600 text-xs"></i>
+      </div>
+      <div class="chat-bubble-ai p-3 max-w-xs">
+        <p class="text-sm text-gray-800">Good morning, Marcus! Here's what I'm watching today:</p>
+        <ul class="text-xs text-gray-600 mt-2 space-y-1">
+          <li>🔴 Jennifer Martinez needs urgent action (87% churn risk)</li>
+          <li>🟡 Robert Chen — payment plan conversation needed</li>
+          <li>🟢 Emily Davis — hot lead, reach out before 11 AM</li>
+          <li>📧 4 emails drafted and ready for your review</li>
+        </ul>
+        <p class="text-xs text-gray-400 mt-2">8:00 AM</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Quick Prompts -->
+  <div class="px-4 pb-2">
+    <p class="text-xs text-gray-500 mb-2">Quick actions:</p>
+    <div class="flex flex-wrap gap-2">
+      <button onclick="sendQuickPrompt('Who is most likely to churn this week?')" class="text-xs bg-gray-100 hover:bg-gray-200 text-gray-700 px-3 py-1.5 rounded-full transition">Who's at risk?</button>
+      <button onclick="sendQuickPrompt('What should I focus on today?')" class="text-xs bg-gray-100 hover:bg-gray-200 text-gray-700 px-3 py-1.5 rounded-full transition">Today's focus</button>
+      <button onclick="sendQuickPrompt('Draft an email for Jennifer Martinez')" class="text-xs bg-gray-100 hover:bg-gray-200 text-gray-700 px-3 py-1.5 rounded-full transition">Draft email</button>
+      <button onclick="sendQuickPrompt('Show me my best upsell opportunities')" class="text-xs bg-gray-100 hover:bg-gray-200 text-gray-700 px-3 py-1.5 rounded-full transition">Upsell opps</button>
+    </div>
+  </div>
+
+  <!-- Input -->
+  <div class="p-4 border-t border-gray-100">
+    <div class="flex gap-2">
+      <input id="chat-input" type="text" placeholder="Ask Stella anything..." class="flex-1 bg-gray-100 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-red-300" onkeydown="if(event.key==='Enter')sendChatMessage()">
+      <button onclick="sendChatMessage()" class="w-10 h-10 bg-red-600 rounded-xl flex items-center justify-center text-white hover:bg-red-700 transition flex-shrink-0">
+        <i class="fa-solid fa-paper-plane text-sm"></i>
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== CLIENT ACTION MODAL ===== -->
+<div id="client-modal" class="modal fixed inset-0 z-50 items-center justify-center">
+  <div class="absolute inset-0 bg-black bg-opacity-50" onclick="closeModal()"></div>
+  <div class="relative bg-white rounded-2xl shadow-2xl w-full max-w-lg mx-4 overflow-hidden">
+    <div class="bg-gradient-to-r from-red-700 to-red-500 p-5 text-white">
+      <h3 id="modal-title" class="font-bold text-lg">Client Action Center</h3>
+      <p id="modal-subtitle" class="text-red-200 text-sm mt-0.5">Stella's recommended response plan</p>
+    </div>
+    <div class="p-5">
+      <div id="modal-content"></div>
+    </div>
+    <div class="p-5 border-t border-gray-100 flex gap-3">
+      <button class="action-btn flex-1 py-2.5" onclick="modalApprove()"><i class="fa-solid fa-wand-magic-sparkles mr-1.5"></i>Execute AI Plan</button>
+      <button class="action-btn outline py-2.5 px-5" onclick="closeModal()">Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== SUCCESS TOAST ===== -->
+<div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 bg-gray-900 text-white px-5 py-3 rounded-xl shadow-2xl text-sm font-medium opacity-0 transition-opacity duration-300 z-50 flex items-center gap-2 pointer-events-none">
+  <i class="fa-solid fa-check-circle text-green-400"></i>
+  <span id="toast-msg">Action completed</span>
+</div>
+
+<!-- ===== BULK ACTION MODAL ===== -->
+<div id="bulk-modal" class="modal fixed inset-0 z-50 items-center justify-center">
+  <div class="absolute inset-0 bg-black bg-opacity-50" onclick="document.getElementById('bulk-modal').classList.remove('open')"></div>
+  <div class="relative bg-white rounded-2xl shadow-2xl w-full max-w-md mx-4">
+    <div class="p-5 border-b border-gray-100">
+      <h3 class="font-bold text-gray-900">AI Bulk Outreach</h3>
+      <p class="text-sm text-gray-500 mt-1">Stella will send personalized messages to all 5 at-risk clients</p>
+    </div>
+    <div class="p-5 space-y-3">
+      <div class="flex items-center gap-3 p-3 bg-red-50 rounded-xl">
+        <i class="fa-solid fa-envelope text-red-600"></i>
+        <div>
+          <p class="text-sm font-medium text-gray-800">Jennifer Martinez</p>
+          <p class="text-xs text-gray-500">Win-back offer with loyalty discount</p>
+        </div>
+        <i class="fa-solid fa-check text-green-500 ml-auto"></i>
+      </div>
+      <div class="flex items-center gap-3 p-3 bg-amber-50 rounded-xl">
+        <i class="fa-solid fa-envelope text-amber-600"></i>
+        <div>
+          <p class="text-sm font-medium text-gray-800">Robert Chen</p>
+          <p class="text-xs text-gray-500">Payment plan options</p>
+        </div>
+        <i class="fa-solid fa-check text-green-500 ml-auto"></i>
+      </div>
+      <div class="flex items-center gap-3 p-3 bg-gray-50 rounded-xl">
+        <i class="fa-solid fa-envelope text-gray-500"></i>
+        <div>
+          <p class="text-sm font-medium text-gray-800">Susan Williams</p>
+          <p class="text-xs text-gray-500">Move congratulations + policy update</p>
+        </div>
+        <i class="fa-solid fa-check text-green-500 ml-auto"></i>
+      </div>
+      <div class="flex items-center gap-3 p-3 bg-gray-50 rounded-xl">
+        <i class="fa-solid fa-envelope text-gray-500"></i>
+        <div>
+          <p class="text-sm font-medium text-gray-800">David Thompson</p>
+          <p class="text-xs text-gray-500">Annual review invite + umbrella upsell</p>
+        </div>
+        <i class="fa-solid fa-check text-green-500 ml-auto"></i>
+      </div>
+      <div class="flex items-center gap-3 p-3 bg-yellow-50 rounded-xl">
+        <i class="fa-solid fa-envelope text-yellow-600"></i>
+        <div>
+          <p class="text-sm font-medium text-gray-800">Maria Rodriguez</p>
+          <p class="text-xs text-gray-500">Empathetic claim explanation + coverage review</p>
+        </div>
+        <i class="fa-solid fa-check text-green-500 ml-auto"></i>
+      </div>
+    </div>
+    <div class="p-5 border-t border-gray-100 flex gap-3">
+      <button class="action-btn flex-1 py-2.5" onclick="approveBulk()"><i class="fa-solid fa-paper-plane mr-1.5"></i>Send All 5 Messages</button>
+      <button class="action-btn outline py-2.5 px-5" onclick="document.getElementById('bulk-modal').classList.remove('open')">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== iPHONE OVERLAY ===== -->
+<div id="iphone-overlay">
+  <button id="exit-iphone-btn" onclick="toggleIphoneView()">✕ Exit iPhone View</button>
+  <div class="iphone-shell">
+    <div class="iphone-dynamic-island"></div>
+    <div class="iphone-screen">
+
+      <!-- Status Bar -->
+      <div class="iphone-status-bar">
+        <span style="font-size:15px;font-weight:700;color:#111;">9:41</span>
+        <div style="display:flex;align-items:center;gap:5px;">
+          <svg width="17" height="12" viewBox="0 0 17 12"><rect x="0" y="8" width="3" height="4" rx="1" fill="#111"/><rect x="4.5" y="5.5" width="3" height="6.5" rx="1" fill="#111"/><rect x="9" y="3" width="3" height="9" rx="1" fill="#111"/><rect x="13.5" y="0" width="3" height="12" rx="1" fill="#111"/></svg>
+          <svg width="16" height="12" viewBox="0 0 16 12" fill="none"><path d="M8 9.5a1.5 1.5 0 100 3 1.5 1.5 0 000-3z" fill="#111"/><path d="M4.5 7C5.8 5.7 6.8 5 8 5s2.2.7 3.5 2" stroke="#111" stroke-width="1.5" stroke-linecap="round"/><path d="M1.5 4C3.5 2 5.6 1 8 1s4.5 1 6.5 3" stroke="#111" stroke-width="1.5" stroke-linecap="round"/></svg>
+          <svg width="25" height="12" viewBox="0 0 25 12"><rect x="0" y="1" width="21" height="10" rx="2.5" stroke="#111" stroke-width="1" fill="none"/><rect x="1" y="2" width="17" height="8" rx="1.5" fill="#111"/><path d="M22 4v4c.8-.4 1.5-1.1 1.5-2s-.7-1.6-1.5-2z" fill="#111"/></svg>
+        </div>
+      </div>
+
+      <!-- Mobile Content -->
+      <div class="iphone-content">
+
+        <!-- M: DASHBOARD -->
+        <div class="m-view active" id="m-dashboard">
+          <div style="background:#C41230;padding:16px 20px 20px;">
+            <div style="display:flex;align-items:center;justify-content:space-between;">
+              <div><p style="color:rgba(255,255,255,0.75);font-size:12px;font-weight:500;">Good morning,</p><p style="color:white;font-size:18px;font-weight:800;line-height:1.2;">Marcus Reynolds</p></div>
+              <div style="position:relative;width:38px;height:38px;background:rgba(255,255,255,0.15);border-radius:50%;display:flex;align-items:center;justify-content:center;">
+                <i class="fa-solid fa-bell" style="color:white;font-size:15px;"></i>
+                <div style="position:absolute;top:-2px;right:-2px;width:18px;height:18px;background:#FF3B30;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:800;color:white;">7</div>
+              </div>
+            </div>
+            <div style="margin-top:14px;background:rgba(255,255,255,0.12);border-radius:14px;padding:12px;">
+              <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;"><i class="fa-solid fa-sparkles" style="color:#FFD60A;font-size:13px;"></i><span style="color:white;font-size:12px;font-weight:700;">Stella's Briefing</span></div>
+              <p style="color:rgba(255,255,255,0.85);font-size:11.5px;line-height:1.5;">5 clients at churn risk. 8 leads in pipeline. 4 messages ready to review.</p>
+            </div>
+          </div>
+          <div style="padding:16px;background:#F4F6F9;">
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px;">
+              <div style="background:white;border-radius:16px;padding:14px;box-shadow:0 1px 4px rgba(0,0,0,0.07);"><div style="font-size:22px;font-weight:900;color:#111;">247</div><div style="font-size:11px;color:#6B7280;margin-top:2px;">Active Clients</div><div style="margin-top:8px;height:4px;background:#E5E7EB;border-radius:2px;"><div style="width:78%;height:100%;background:#60A5FA;border-radius:2px;"></div></div></div>
+              <div style="background:white;border-radius:16px;padding:14px;box-shadow:0 1px 4px rgba(0,0,0,0.07);"><div style="font-size:22px;font-weight:900;color:#C41230;">5</div><div style="font-size:11px;color:#6B7280;margin-top:2px;">At-Risk Clients</div><div style="margin-top:8px;height:4px;background:#E5E7EB;border-radius:2px;"><div style="width:20%;height:100%;background:#EF4444;border-radius:2px;"></div></div></div>
+              <div style="background:white;border-radius:16px;padding:14px;box-shadow:0 1px 4px rgba(0,0,0,0.07);"><div style="font-size:22px;font-weight:900;color:#111;">$84.2K</div><div style="font-size:11px;color:#6B7280;margin-top:2px;">Revenue (May)</div><div style="margin-top:8px;height:4px;background:#E5E7EB;border-radius:2px;"><div style="width:84%;height:100%;background:#22C55E;border-radius:2px;"></div></div></div>
+              <div style="background:white;border-radius:16px;padding:14px;box-shadow:0 1px 4px rgba(0,0,0,0.07);"><div style="font-size:22px;font-weight:900;color:#111;">$31.5K</div><div style="font-size:11px;color:#6B7280;margin-top:2px;">Pipeline Value</div><div style="margin-top:8px;height:4px;background:#E5E7EB;border-radius:2px;"><div style="width:55%;height:100%;background:#A78BFA;border-radius:2px;"></div></div></div>
+            </div>
+            <div style="background:white;border-radius:18px;padding:14px;box-shadow:0 1px 4px rgba(0,0,0,0.07);margin-bottom:12px;">
+              <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;"><span style="font-size:13px;font-weight:700;color:#111;">Today's Priorities</span><span style="font-size:11px;color:#C41230;font-weight:600;">View all</span></div>
+              <div style="display:flex;align-items:center;gap:10px;padding:10px;background:#FEF2F2;border-radius:12px;margin-bottom:8px;">
+                <div style="width:36px;height:36px;background:#FCA5A5;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:12px;color:#7F1D1D;flex-shrink:0;">JM</div>
+                <div style="flex:1;min-width:0;"><div style="font-size:13px;font-weight:700;color:#111;">Jennifer Martinez</div><div style="font-size:10px;color:#6B7280;">87% risk · Renewal in 14 days</div></div>
+                <div style="background:#C41230;color:white;font-size:10px;font-weight:700;padding:5px 10px;border-radius:8px;flex-shrink:0;cursor:pointer;" onclick="mShowToast('Win-back offer sent to Jennifer Martinez')">Act Now</div>
+              </div>
+              <div style="display:flex;align-items:center;gap:10px;padding:10px;background:#FFFBEB;border-radius:12px;margin-bottom:8px;">
+                <div style="width:36px;height:36px;background:#FCD34D;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:12px;color:#78350F;flex-shrink:0;">RC</div>
+                <div style="flex:1;min-width:0;"><div style="font-size:13px;font-weight:700;color:#111;">Robert Chen</div><div style="font-size:10px;color:#6B7280;">73% risk · Missed payment</div></div>
+                <div style="background:white;color:#C41230;font-size:10px;font-weight:700;padding:5px 10px;border-radius:8px;border:1.5px solid #C41230;flex-shrink:0;cursor:pointer;">Review</div>
+              </div>
+              <div style="display:flex;align-items:center;gap:10px;padding:10px;background:#EFF6FF;border-radius:12px;">
+                <div style="width:36px;height:36px;background:#BFDBFE;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:12px;color:#1E40AF;flex-shrink:0;">ED</div>
+                <div style="flex:1;min-width:0;"><div style="font-size:13px;font-weight:700;color:#111;">Emily Davis</div><div style="font-size:10px;color:#6B7280;">HOT LEAD · Business insurance</div></div>
+                <div style="background:#C41230;color:white;font-size:10px;font-weight:700;padding:5px 10px;border-radius:8px;flex-shrink:0;cursor:pointer;" onclick="switchMobileView('leads')">Connect</div>
+              </div>
+            </div>
+            <div style="background:white;border-radius:18px;padding:14px;box-shadow:0 1px 4px rgba(0,0,0,0.07);">
+              <div style="font-size:13px;font-weight:700;color:#111;margin-bottom:12px;">Stella Activity</div>
+              <div style="display:flex;flex-direction:column;gap:10px;">
+                <div style="display:flex;align-items:flex-start;gap:8px;"><div style="width:8px;height:8px;background:#EF4444;border-radius:50%;flex-shrink:0;margin-top:4px;"></div><div><div style="font-size:12px;font-weight:600;color:#111;">Flagged Jennifer Martinez — critical churn</div><div style="font-size:10px;color:#9CA3AF;">Competitor app usage detected · 8:14 AM</div></div></div>
+                <div style="display:flex;align-items:flex-start;gap:8px;"><div style="width:8px;height:8px;background:#22C55E;border-radius:50%;flex-shrink:0;margin-top:4px;"></div><div><div style="font-size:12px;font-weight:600;color:#111;">Sent renewal reminders to 3 clients</div><div style="font-size:10px;color:#9CA3AF;">Auto-sent (pre-approved) · 8:00 AM</div></div></div>
+                <div style="display:flex;align-items:flex-start;gap:8px;"><div style="width:8px;height:8px;background:#60A5FA;border-radius:50%;flex-shrink:0;margin-top:4px;"></div><div><div style="font-size:12px;font-weight:600;color:#111;">Analyzed 1,847 signals across 247 accounts</div><div style="font-size:10px;color:#9CA3AF;">Daily scan complete · 6:00 AM</div></div></div>
+              </div>
+            </div>
+          </div>
+        </div><!-- end m-dashboard -->
+
+        <!-- M: CHURN RISK -->
+        <div class="m-view" id="m-churn">
+          <div style="background:#C41230;padding:16px 20px 20px;">
+            <p style="color:rgba(255,255,255,0.75);font-size:12px;">AI-identified risks</p>
+            <p style="color:white;font-size:18px;font-weight:800;">Churn Intelligence</p>
+            <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px;">
+              <div style="background:rgba(255,255,255,0.15);border-radius:10px;padding:10px;text-align:center;"><div style="color:white;font-size:18px;font-weight:900;">1</div><div style="color:rgba(255,255,255,0.7);font-size:9px;">Critical</div></div>
+              <div style="background:rgba(255,255,255,0.15);border-radius:10px;padding:10px;text-align:center;"><div style="color:white;font-size:18px;font-weight:900;">3</div><div style="color:rgba(255,255,255,0.7);font-size:9px;">High Risk</div></div>
+              <div style="background:rgba(255,255,255,0.15);border-radius:10px;padding:10px;text-align:center;"><div style="color:white;font-size:18px;font-weight:900;">$142K</div><div style="color:rgba(255,255,255,0.7);font-size:9px;">At Stake</div></div>
+            </div>
+          </div>
+          <div style="padding:14px;background:#F4F6F9;display:flex;flex-direction:column;gap:10px;">
+            <div style="background:white;border-radius:16px;padding:14px;box-shadow:0 1px 4px rgba(0,0,0,0.07);">
+              <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;"><div style="width:40px;height:40px;background:#FCA5A5;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;color:#7F1D1D;flex-shrink:0;">JM</div><div style="flex:1;"><div style="font-size:14px;font-weight:700;color:#111;">Jennifer Martinez</div><div style="font-size:11px;color:#9CA3AF;">Auto + Home · Renewal in 14 days</div></div><div style="background:#FEE2E2;color:#991B1B;font-size:10px;font-weight:700;padding:4px 8px;border-radius:20px;">87%</div></div>
+              <div style="height:5px;background:#E5E7EB;border-radius:3px;margin-bottom:10px;"><div style="width:87%;height:100%;background:#EF4444;border-radius:3px;"></div></div>
+              <div style="background:#FEF2F2;border-radius:10px;padding:8px;margin-bottom:10px;"><p style="font-size:10.5px;color:#374151;"><i class="fa-solid fa-sparkles" style="color:#C41230;margin-right:4px;"></i>Searched competitor quotes 4x. Opened Geico email. Critical 14-day window.</p></div>
+              <div style="display:flex;gap:8px;"><button style="flex:1;background:#C41230;color:white;border:none;padding:8px;border-radius:10px;font-size:11px;font-weight:700;cursor:pointer;" onclick="mShowToast('Win-back offer sent to Jennifer Martinez')">Send Offer</button><button style="flex:1;background:#F3F4F6;color:#374151;border:none;padding:8px;border-radius:10px;font-size:11px;font-weight:600;cursor:pointer;">Call Script</button></div>
+            </div>
+            <div style="background:white;border-radius:16px;padding:14px;box-shadow:0 1px 4px rgba(0,0,0,0.07);">
+              <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;"><div style="width:40px;height:40px;background:#FDE68A;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;color:#78350F;flex-shrink:0;">RC</div><div style="flex:1;"><div style="font-size:14px;font-weight:700;color:#111;">Robert Chen</div><div style="font-size:11px;color:#9CA3AF;">Life Insurance · Missed payment</div></div><div style="background:#FEF3C7;color:#92400E;font-size:10px;font-weight:700;padding:4px 8px;border-radius:20px;">73%</div></div>
+              <div style="height:5px;background:#E5E7EB;border-radius:3px;margin-bottom:10px;"><div style="width:73%;height:100%;background:#F59E0B;border-radius:3px;"></div></div>
+              <div style="display:flex;gap:8px;"><button style="flex:1;background:#C41230;color:white;border:none;padding:8px;border-radius:10px;font-size:11px;font-weight:700;cursor:pointer;" onclick="mShowToast('Payment plan email sent to Robert Chen')">Send Plan</button><button style="flex:1;background:#F3F4F6;color:#374151;border:none;padding:8px;border-radius:10px;font-size:11px;font-weight:600;cursor:pointer;">Call Script</button></div>
+            </div>
+            <div style="background:white;border-radius:16px;padding:14px;box-shadow:0 1px 4px rgba(0,0,0,0.07);">
+              <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;"><div style="width:40px;height:40px;background:#E5E7EB;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;color:#374151;flex-shrink:0;">SW</div><div style="flex:1;"><div style="font-size:14px;font-weight:700;color:#111;">Susan Williams</div><div style="font-size:11px;color:#9CA3AF;">Home Insurance · Recently moved</div></div><div style="background:#FEF3C7;color:#92400E;font-size:10px;font-weight:700;padding:4px 8px;border-radius:20px;">68%</div></div>
+              <div style="height:5px;background:#E5E7EB;border-radius:3px;margin-bottom:10px;"><div style="width:68%;height:100%;background:#FBBF24;border-radius:3px;"></div></div>
+              <div style="display:flex;gap:8px;"><button style="flex:1;background:#C41230;color:white;border:none;padding:8px;border-radius:10px;font-size:11px;font-weight:700;cursor:pointer;" onclick="mShowToast('Move welcome email sent to Susan Williams')">Reach Out</button><button style="flex:1;background:#F3F4F6;color:#374151;border:none;padding:8px;border-radius:10px;font-size:11px;font-weight:600;cursor:pointer;">Call Script</button></div>
+            </div>
+            <div style="background:white;border-radius:16px;padding:14px;box-shadow:0 1px 4px rgba(0,0,0,0.07);">
+              <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;"><div style="width:40px;height:40px;background:#E5E7EB;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;color:#374151;flex-shrink:0;">DT</div><div style="flex:1;"><div style="font-size:14px;font-weight:700;color:#111;">David Thompson</div><div style="font-size:11px;color:#9CA3AF;">Bundle · No contact 8 months</div></div><div style="background:#FEF3C7;color:#92400E;font-size:10px;font-weight:700;padding:4px 8px;border-radius:20px;">61%</div></div>
+              <div style="height:5px;background:#E5E7EB;border-radius:3px;margin-bottom:10px;"><div style="width:61%;height:100%;background:#FBBF24;border-radius:3px;"></div></div>
+              <div style="display:flex;gap:8px;"><button style="flex:1;background:#C41230;color:white;border:none;padding:8px;border-radius:10px;font-size:11px;font-weight:700;cursor:pointer;" onclick="mShowToast('Annual review scheduled with David Thompson')">Schedule Review</button><button style="flex:1;background:#F3F4F6;color:#374151;border:none;padding:8px;border-radius:10px;font-size:11px;font-weight:600;cursor:pointer;">Email</button></div>
+            </div>
+            <div style="background:white;border-radius:16px;padding:14px;box-shadow:0 1px 4px rgba(0,0,0,0.07);">
+              <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;"><div style="width:40px;height:40px;background:#FEF3C7;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;color:#78350F;flex-shrink:0;">MR</div><div style="flex:1;"><div style="font-size:14px;font-weight:700;color:#111;">Maria Rodriguez</div><div style="font-size:11px;color:#9CA3AF;">Auto · Claim denied</div></div><div style="background:#FFF7ED;color:#9A3412;font-size:10px;font-weight:700;padding:4px 8px;border-radius:20px;">54%</div></div>
+              <div style="height:5px;background:#E5E7EB;border-radius:3px;margin-bottom:10px;"><div style="width:54%;height:100%;background:#FBBF24;border-radius:3px;"></div></div>
+              <div style="display:flex;gap:8px;"><button style="flex:1;background:#C41230;color:white;border:none;padding:8px;border-radius:10px;font-size:11px;font-weight:700;cursor:pointer;" onclick="mShowToast('Call script opened for Maria Rodriguez')">Call</button><button style="flex:1;background:#F3F4F6;color:#374151;border:none;padding:8px;border-radius:10px;font-size:11px;font-weight:600;cursor:pointer;" onclick="mShowToast('Email drafted for Maria Rodriguez')">Email</button></div>
+            </div>
+          </div>
+        </div><!-- end m-churn -->
+
+        <!-- M: LEADS -->
+        <div class="m-view" id="m-leads">
+          <div style="background:#C41230;padding:16px 20px 20px;">
+            <p style="color:rgba(255,255,255,0.75);font-size:12px;">AI-scored prospects</p>
+            <p style="color:white;font-size:18px;font-weight:800;">Lead Pipeline</p>
+            <div style="display:flex;gap:0;margin-top:12px;background:rgba(0,0,0,0.2);border-radius:10px;padding:3px;">
+              <button id="m-lead-hot-btn" onclick="switchMobileLeads('hot')" style="flex:1;padding:7px 0;border:none;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;background:white;color:#C41230;">Hot (3)</button>
+              <button id="m-lead-warm-btn" onclick="switchMobileLeads('warm')" style="flex:1;padding:7px 0;border:none;border-radius:8px;font-size:12px;font-weight:600;cursor:pointer;background:transparent;color:rgba(255,255,255,0.8);">Warm (3)</button>
+              <button id="m-lead-nurture-btn" onclick="switchMobileLeads('nurture')" style="flex:1;padding:7px 0;border:none;border-radius:8px;font-size:12px;font-weight:600;cursor:pointer;background:transparent;color:rgba(255,255,255,0.8);">Nurture (2)</button>
+            </div>
+          </div>
+          <div style="padding:14px;background:#F4F6F9;">
+            <div id="m-hot-leads" style="display:flex;flex-direction:column;gap:10px;">
+              <div style="background:white;border-radius:16px;padding:14px;box-shadow:0 1px 4px rgba(0,0,0,0.07);"><div style="display:flex;align-items:center;gap:10px;margin-bottom:6px;"><div style="width:38px;height:38px;background:#FCA5A5;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:12px;color:#7F1D1D;flex-shrink:0;">ED</div><div style="flex:1;"><div style="font-size:13px;font-weight:700;">Emily Davis</div><div style="font-size:10px;color:#9CA3AF;">Business Insurance · LinkedIn</div></div><div style="background:#FEE2E2;color:#991B1B;font-size:10px;font-weight:700;padding:3px 8px;border-radius:20px;">94/100</div></div><div style="background:#FEF2F2;border-radius:10px;padding:8px;margin-bottom:10px;font-size:10.5px;color:#374151;"><i class="fa-solid fa-sparkles" style="color:#C41230;margin-right:4px;"></i>Small biz, 12 employees. Contact before 11 AM today.</div><div style="display:flex;gap:8px;"><button style="flex:1;background:#C41230;color:white;border:none;padding:8px;border-radius:10px;font-size:11px;font-weight:700;cursor:pointer;" onclick="mShowToast('Calling Emily Davis...')"><i class="fa-solid fa-phone" style="margin-right:4px;"></i>Call</button><button style="flex:1;background:#F3F4F6;color:#374151;border:none;padding:8px;border-radius:10px;font-size:11px;font-weight:600;cursor:pointer;" onclick="mShowToast('Email drafted for Emily Davis')">Email</button></div></div>
+              <div style="background:white;border-radius:16px;padding:14px;box-shadow:0 1px 4px rgba(0,0,0,0.07);"><div style="display:flex;align-items:center;gap:10px;margin-bottom:6px;"><div style="width:38px;height:38px;background:#FCA5A5;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:12px;color:#7F1D1D;flex-shrink:0;">JW</div><div style="flex:1;"><div style="font-size:13px;font-weight:700;">James Wilson</div><div style="font-size:10px;color:#9CA3AF;">Home + Auto Bundle · Referral</div></div><div style="background:#FEE2E2;color:#991B1B;font-size:10px;font-weight:700;padding:3px 8px;border-radius:20px;">88/100</div></div><div style="background:#FEF2F2;border-radius:10px;padding:8px;margin-bottom:10px;font-size:10.5px;color:#374151;"><i class="fa-solid fa-sparkles" style="color:#C41230;margin-right:4px;"></i>First-time homebuyer. Ref by Patricia Wong. Mention her name.</div><div style="display:flex;gap:8px;"><button style="flex:1;background:#C41230;color:white;border:none;padding:8px;border-radius:10px;font-size:11px;font-weight:700;cursor:pointer;" onclick="mShowToast('Calling James Wilson...')"><i class="fa-solid fa-phone" style="margin-right:4px;"></i>Call</button><button style="flex:1;background:#F3F4F6;color:#374151;border:none;padding:8px;border-radius:10px;font-size:11px;font-weight:600;cursor:pointer;" onclick="mShowToast('Email drafted for James Wilson')">Email</button></div></div>
+              <div style="background:white;border-radius:16px;padding:14px;box-shadow:0 1px 4px rgba(0,0,0,0.07);"><div style="display:flex;align-items:center;gap:10px;margin-bottom:6px;"><div style="width:38px;height:38px;background:#FCA5A5;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:12px;color:#7F1D1D;flex-shrink:0;">TN</div><div style="flex:1;"><div style="font-size:13px;font-weight:700;">Thomas Nguyen</div><div style="font-size:10px;color:#9CA3AF;">Life + Disability · Website</div></div><div style="background:#FEE2E2;color:#991B1B;font-size:10px;font-weight:700;padding:3px 8px;border-radius:20px;">82/100</div></div><div style="background:#FEF2F2;border-radius:10px;padding:8px;margin-bottom:10px;font-size:10.5px;color:#374151;"><i class="fa-solid fa-sparkles" style="color:#C41230;margin-right:4px;"></i>New father (2 mo.). Life insurance urgency is high right now.</div><div style="display:flex;gap:8px;"><button style="flex:1;background:#C41230;color:white;border:none;padding:8px;border-radius:10px;font-size:11px;font-weight:700;cursor:pointer;" onclick="mShowToast('Calling Thomas Nguyen...')"><i class="fa-solid fa-phone" style="margin-right:4px;"></i>Call</button><button style="flex:1;background:#F3F4F6;color:#374151;border:none;padding:8px;border-radius:10px;font-size:11px;font-weight:600;cursor:pointer;" onclick="mShowToast('Email drafted for Thomas Nguyen')">Email</button></div></div>
+            </div>
+            <div id="m-warm-leads" style="display:none;flex-direction:column;gap:10px;">
+              <div style="background:white;border-radius:16px;padding:14px;box-shadow:0 1px 4px rgba(0,0,0,0.07);"><div style="display:flex;align-items:center;gap:10px;margin-bottom:6px;"><div style="width:38px;height:38px;background:#FDE68A;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:12px;color:#78350F;flex-shrink:0;">AJ</div><div style="flex:1;"><div style="font-size:13px;font-weight:700;">Ashley Johnson</div><div style="font-size:10px;color:#9CA3AF;">Life Insurance · Website form</div></div><div style="background:#FEF3C7;color:#92400E;font-size:10px;font-weight:700;padding:3px 8px;border-radius:20px;">71/100</div></div><div style="background:#FFFBEB;border-radius:10px;padding:8px;margin-bottom:10px;font-size:10.5px;color:#374151;"><i class="fa-solid fa-sparkles" style="color:#F59E0B;margin-right:4px;"></i>Opened email twice. Follow up with quote. Best time: Tue 10 AM.</div><button style="width:100%;background:white;color:#C41230;border:1.5px solid #C41230;padding:8px;border-radius:10px;font-size:11px;font-weight:700;cursor:pointer;" onclick="mShowToast('Follow-up scheduled for Ashley Johnson — Tuesday 10 AM')">Schedule Follow-Up</button></div>
+              <div style="background:white;border-radius:16px;padding:14px;box-shadow:0 1px 4px rgba(0,0,0,0.07);"><div style="display:flex;align-items:center;gap:10px;margin-bottom:6px;"><div style="width:38px;height:38px;background:#FDE68A;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:12px;color:#78350F;flex-shrink:0;">MB</div><div style="flex:1;"><div style="font-size:13px;font-weight:700;">Michael Brown</div><div style="font-size:10px;color:#9CA3AF;">Auto Insurance · Cold call</div></div><div style="background:#FEF3C7;color:#92400E;font-size:10px;font-weight:700;padding:3px 8px;border-radius:20px;">65/100</div></div><div style="background:#FFFBEB;border-radius:10px;padding:8px;margin-bottom:10px;font-size:10.5px;color:#374151;"><i class="fa-solid fa-sparkles" style="color:#F59E0B;margin-right:4px;"></i>Progressive renewal in 45 days. Our rate ~12% lower for his profile.</div><button style="width:100%;background:white;color:#C41230;border:1.5px solid #C41230;padding:8px;border-radius:10px;font-size:11px;font-weight:700;cursor:pointer;" onclick="mShowToast('Quote generated for Michael Brown')">Generate Quote</button></div>
+              <div style="background:white;border-radius:16px;padding:14px;box-shadow:0 1px 4px rgba(0,0,0,0.07);"><div style="display:flex;align-items:center;gap:10px;margin-bottom:6px;"><div style="width:38px;height:38px;background:#FDE68A;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:12px;color:#78350F;flex-shrink:0;">LP</div><div style="flex:1;"><div style="font-size:13px;font-weight:700;">Linda Park</div><div style="font-size:10px;color:#9CA3AF;">Renters + Auto · Referral</div></div><div style="background:#FEF3C7;color:#92400E;font-size:10px;font-weight:700;padding:3px 8px;border-radius:20px;">58/100</div></div><div style="background:#FFFBEB;border-radius:10px;padding:8px;margin-bottom:10px;font-size:10.5px;color:#374151;"><i class="fa-solid fa-sparkles" style="color:#F59E0B;margin-right:4px;"></i>Price-sensitive grad student. Bundle saves 18% vs separate policies.</div><button style="width:100%;background:white;color:#C41230;border:1.5px solid #C41230;padding:8px;border-radius:10px;font-size:11px;font-weight:700;cursor:pointer;" onclick="mShowToast('Bundle offer sent to Linda Park')">Send Bundle Offer</button></div>
+            </div>
+            <div id="m-nurture-leads" style="display:none;flex-direction:column;gap:10px;">
+              <div style="background:white;border-radius:16px;padding:14px;box-shadow:0 1px 4px rgba(0,0,0,0.07);"><div style="display:flex;align-items:center;gap:10px;margin-bottom:6px;"><div style="width:38px;height:38px;background:#BFDBFE;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:12px;color:#1E40AF;flex-shrink:0;">KL</div><div style="flex:1;"><div style="font-size:13px;font-weight:700;">Kevin Lee</div><div style="font-size:10px;color:#9CA3AF;">Renters Insurance · Inbound</div></div><div style="background:#DBEAFE;color:#1E40AF;font-size:10px;font-weight:700;padding:3px 8px;border-radius:20px;">38/100</div></div><div style="background:#EFF6FF;border-radius:10px;padding:8px;margin-bottom:10px;font-size:10.5px;color:#374151;"><i class="fa-solid fa-sparkles" style="color:#60A5FA;margin-right:4px;"></i>Low intent but high LTV potential. Add to drip — touch in 2 weeks.</div><button style="width:100%;background:#F3F4F6;color:#374151;border:none;padding:8px;border-radius:10px;font-size:11px;font-weight:600;cursor:pointer;" onclick="mShowToast('Kevin Lee added to drip sequence')">Add to Drip</button></div>
+              <div style="background:white;border-radius:16px;padding:14px;box-shadow:0 1px 4px rgba(0,0,0,0.07);"><div style="display:flex;align-items:center;gap:10px;margin-bottom:6px;"><div style="width:38px;height:38px;background:#BFDBFE;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:12px;color:#1E40AF;flex-shrink:0;">SR</div><div style="flex:1;"><div style="font-size:13px;font-weight:700;">Sandra Rivera</div><div style="font-size:10px;color:#9CA3AF;">Home Insurance · Cold outreach</div></div><div style="background:#DBEAFE;color:#1E40AF;font-size:10px;font-weight:700;padding:3px 8px;border-radius:20px;">29/100</div></div><div style="background:#EFF6FF;border-radius:10px;padding:8px;margin-bottom:10px;font-size:10.5px;color:#374151;"><i class="fa-solid fa-sparkles" style="color:#60A5FA;margin-right:4px;"></i>Flood zone homeowner — her insurer has no flood coverage. Education play.</div><button style="width:100%;background:#F3F4F6;color:#374151;border:none;padding:8px;border-radius:10px;font-size:11px;font-weight:600;cursor:pointer;" onclick="mShowToast('Education content sent to Sandra Rivera')">Send Education</button></div>
+            </div>
+          </div>
+        </div><!-- end m-leads -->
+
+        <!-- M: COMMS -->
+        <div class="m-view" id="m-comms">
+          <div style="background:#C41230;padding:16px 20px 20px;">
+            <p style="color:rgba(255,255,255,0.75);font-size:12px;">Review & send</p>
+            <p style="color:white;font-size:18px;font-weight:800;">Smart Comms</p>
+            <div style="display:flex;gap:12px;margin-top:12px;"><div style="background:rgba(255,255,255,0.15);border-radius:10px;padding:10px 14px;display:flex;align-items:center;gap:6px;"><span style="color:white;font-size:16px;font-weight:900;">4</span><span style="color:rgba(255,255,255,0.7);font-size:10px;">Drafts waiting</span></div><div style="background:rgba(255,255,255,0.15);border-radius:10px;padding:10px 14px;display:flex;align-items:center;gap:6px;"><span style="color:white;font-size:16px;font-weight:900;">68%</span><span style="color:rgba(255,255,255,0.7);font-size:10px;">Open rate</span></div></div>
+          </div>
+          <div style="padding:14px;background:#F4F6F9;display:flex;flex-direction:column;gap:10px;">
+            <div style="background:white;border-radius:16px;padding:14px;box-shadow:0 1px 4px rgba(0,0,0,0.07);"><div style="display:flex;align-items:center;gap:6px;margin-bottom:8px;"><div style="background:#FEE2E2;color:#991B1B;font-size:9px;font-weight:700;padding:3px 8px;border-radius:20px;">URGENT</div><div style="background:#EDE9FE;color:#5B21B6;font-size:9px;font-weight:700;padding:3px 8px;border-radius:20px;">AI DRAFTED</div></div><div style="font-size:13px;font-weight:700;color:#111;margin-bottom:2px;">Win-Back → Jennifer Martinez</div><div style="font-size:10px;color:#9CA3AF;margin-bottom:10px;">"Jennifer, we want to keep you — exclusive offer inside"</div><div style="display:flex;gap:8px;"><button style="flex:1;background:#C41230;color:white;border:none;padding:8px;border-radius:10px;font-size:11px;font-weight:700;cursor:pointer;" onclick="mShowToast('Win-back email sent to Jennifer Martinez')"><i class="fa-solid fa-paper-plane" style="margin-right:4px;"></i>Send</button><button style="flex:1;background:#F3F4F6;color:#374151;border:none;padding:8px;border-radius:10px;font-size:11px;font-weight:600;cursor:pointer;" onclick="mShowToast('Email opened for editing')">Edit</button></div></div>
+            <div style="background:white;border-radius:16px;padding:14px;box-shadow:0 1px 4px rgba(0,0,0,0.07);"><div style="display:flex;align-items:center;gap:6px;margin-bottom:8px;"><div style="background:#FEF3C7;color:#92400E;font-size:9px;font-weight:700;padding:3px 8px;border-radius:20px;">HIGH</div><div style="background:#EDE9FE;color:#5B21B6;font-size:9px;font-weight:700;padding:3px 8px;border-radius:20px;">AI DRAFTED</div></div><div style="font-size:13px;font-weight:700;color:#111;margin-bottom:2px;">Payment Plan → Robert Chen</div><div style="font-size:10px;color:#9CA3AF;margin-bottom:10px;">"Robert, let's make your coverage work for you"</div><div style="display:flex;gap:8px;"><button style="flex:1;background:#C41230;color:white;border:none;padding:8px;border-radius:10px;font-size:11px;font-weight:700;cursor:pointer;" onclick="mShowToast('Payment plan email sent to Robert Chen')"><i class="fa-solid fa-paper-plane" style="margin-right:4px;"></i>Send</button><button style="flex:1;background:#F3F4F6;color:#374151;border:none;padding:8px;border-radius:10px;font-size:11px;font-weight:600;cursor:pointer;" onclick="mShowToast('Email opened for editing')">Edit</button></div></div>
+            <div style="background:white;border-radius:16px;padding:14px;box-shadow:0 1px 4px rgba(0,0,0,0.07);"><div style="display:flex;align-items:center;gap:6px;margin-bottom:8px;"><div style="background:#DBEAFE;color:#1E40AF;font-size:9px;font-weight:700;padding:3px 8px;border-radius:20px;">MEDIUM</div><div style="background:#EDE9FE;color:#5B21B6;font-size:9px;font-weight:700;padding:3px 8px;border-radius:20px;">AI DRAFTED</div></div><div style="font-size:13px;font-weight:700;color:#111;margin-bottom:2px;">Move Welcome → Susan Williams</div><div style="font-size:10px;color:#9CA3AF;margin-bottom:10px;">"Congrats on the new home, Susan!"</div><div style="display:flex;gap:8px;"><button style="flex:1;background:#C41230;color:white;border:none;padding:8px;border-radius:10px;font-size:11px;font-weight:700;cursor:pointer;" onclick="mShowToast('Move welcome sent to Susan Williams')"><i class="fa-solid fa-paper-plane" style="margin-right:4px;"></i>Send</button><button style="flex:1;background:#F3F4F6;color:#374151;border:none;padding:8px;border-radius:10px;font-size:11px;font-weight:600;cursor:pointer;" onclick="mShowToast('Email opened for editing')">Edit</button></div></div>
+            <div style="background:white;border-radius:16px;padding:14px;box-shadow:0 1px 4px rgba(0,0,0,0.07);"><div style="display:flex;align-items:center;gap:6px;margin-bottom:8px;"><div style="background:#FEE2E2;color:#991B1B;font-size:9px;font-weight:700;padding:3px 8px;border-radius:20px;">HOT LEAD</div><div style="background:#EDE9FE;color:#5B21B6;font-size:9px;font-weight:700;padding:3px 8px;border-radius:20px;">AI DRAFTED</div></div><div style="font-size:13px;font-weight:700;color:#111;margin-bottom:2px;">Lead Intro → Emily Davis</div><div style="font-size:10px;color:#9CA3AF;margin-bottom:10px;">"Emily, protecting your business — let's talk"</div><div style="display:flex;gap:8px;"><button style="flex:1;background:#C41230;color:white;border:none;padding:8px;border-radius:10px;font-size:11px;font-weight:700;cursor:pointer;" onclick="mShowToast('Intro email sent to Emily Davis')"><i class="fa-solid fa-paper-plane" style="margin-right:4px;"></i>Send</button><button style="flex:1;background:#F3F4F6;color:#374151;border:none;padding:8px;border-radius:10px;font-size:11px;font-weight:600;cursor:pointer;" onclick="mShowToast('Email opened for editing')">Edit</button></div></div>
+          </div>
+        </div><!-- end m-comms -->
+
+        <!-- M: STELLA AI CHAT -->
+        <div class="m-view" id="m-ai" style="flex-direction:column;height:100%;">
+          <div style="background:#C41230;padding:16px 20px 20px;flex-shrink:0;">
+            <div style="display:flex;align-items:center;gap:10px;"><div style="width:40px;height:40px;background:rgba(255,255,255,0.2);border-radius:50%;display:flex;align-items:center;justify-content:center;"><i class="fa-solid fa-sparkles" style="color:#FFD60A;font-size:16px;"></i></div><div><div style="color:white;font-weight:800;font-size:16px;">Stella AI</div><div style="color:rgba(255,255,255,0.7);font-size:11px;">Monitoring 247 accounts · Always on</div></div></div>
+          </div>
+          <div id="m-chat-messages" style="flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:12px;background:#F4F6F9;">
+            <div style="display:flex;align-items:flex-start;gap:8px;"><div style="width:30px;height:30px;background:#FEE2E2;border-radius:50%;display:flex;align-items:center;justify-content:center;flex-shrink:0;"><i class="fa-solid fa-sparkles" style="color:#C41230;font-size:10px;"></i></div><div style="background:white;border-radius:0 12px 12px 12px;padding:10px 12px;max-width:230px;box-shadow:0 1px 3px rgba(0,0,0,0.08);"><p style="font-size:12px;color:#111;line-height:1.5;">Good morning! Today's briefing:</p><ul style="font-size:11px;color:#6B7280;margin-top:6px;list-style:none;padding:0;display:flex;flex-direction:column;gap:3px;"><li>🔴 Jennifer Martinez — 87% churn risk</li><li>🟡 Robert Chen — missed payment</li><li>🟢 Emily Davis — hot lead today</li><li>📧 4 emails waiting for review</li></ul></div></div>
+          </div>
+          <div style="padding:8px 14px;background:white;border-top:1px solid #E5E7EB;display:flex;gap:6px;overflow-x:auto;flex-shrink:0;">
+            <button onclick="sendMobilePrompt('Who is at risk?')" style="white-space:nowrap;background:#F3F4F6;border:none;padding:6px 12px;border-radius:20px;font-size:11px;font-weight:600;color:#374151;cursor:pointer;">Who's at risk?</button>
+            <button onclick="sendMobilePrompt('What should I focus on today?')" style="white-space:nowrap;background:#F3F4F6;border:none;padding:6px 12px;border-radius:20px;font-size:11px;font-weight:600;color:#374151;cursor:pointer;">Today's focus</button>
+            <button onclick="sendMobilePrompt('Show me upsell opportunities')" style="white-space:nowrap;background:#F3F4F6;border:none;padding:6px 12px;border-radius:20px;font-size:11px;font-weight:600;color:#374151;cursor:pointer;">Upsell opps</button>
+          </div>
+          <div style="padding:10px 14px 14px;background:white;display:flex;gap:8px;flex-shrink:0;">
+            <input id="m-chat-input" type="text" placeholder="Ask Stella..." onkeydown="if(event.key==='Enter')sendMobileChat()" style="flex:1;background:#F3F4F6;border:none;border-radius:12px;padding:10px 14px;font-size:13px;outline:none;">
+            <button onclick="sendMobileChat()" style="width:40px;height:40px;background:#C41230;border:none;border-radius:12px;display:flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0;"><i class="fa-solid fa-paper-plane" style="color:white;font-size:13px;"></i></button>
+          </div>
+        </div><!-- end m-ai -->
+
+      </div><!-- end iphone-content -->
+
+      <!-- Bottom Nav -->
+      <div class="iphone-bottom-nav">
+        <div class="m-nav-btn active" id="m-btn-dashboard" onclick="switchMobileView('dashboard')"><i class="fa-solid fa-gauge-high"></i><span>Home</span></div>
+        <div class="m-nav-btn" id="m-btn-churn" onclick="switchMobileView('churn')"><i class="fa-solid fa-triangle-exclamation"></i><span>Risk</span></div>
+        <div class="m-nav-btn" id="m-btn-leads" onclick="switchMobileView('leads')"><i class="fa-solid fa-user-plus"></i><span>Leads</span></div>
+        <div class="m-nav-btn" id="m-btn-comms" onclick="switchMobileView('comms')"><i class="fa-solid fa-paper-plane"></i><span>Comms</span></div>
+        <div class="m-nav-btn" id="m-btn-ai" onclick="switchMobileView('ai')"><i class="fa-solid fa-sparkles"></i><span>Stella</span></div>
+        <div class="iphone-home-bar"></div>
+      </div>
+
+    </div><!-- end iphone-screen -->
+  </div><!-- end iphone-shell -->
+</div><!-- end iphone-overlay -->
+
+<script>
+// ─── Navigation ──────────────────────────────────────
+const pageTitles = {
+  dashboard: ['Dashboard', 'Your command center — good morning, Marcus'],
+  churn: ['Churn Intelligence', 'AI-identified clients at risk of leaving'],
+  leads: ['Lead Pipeline', '8 prospects ready to convert'],
+  comms: ['Smart Communications', 'AI-drafted messages ready to review'],
+  insights: ['AI Insights', 'Stella\'s proactive analysis & opportunities']
+};
+
+function switchView(view) {
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  document.getElementById('view-' + view).classList.add('active');
+
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => {
+    if(n.getAttribute('onclick') && n.getAttribute('onclick').includes(view)) {
+      n.classList.add('active');
+    }
+  });
+
+  const [title, sub] = pageTitles[view] || [view, ''];
+  document.getElementById('page-title').textContent = title;
+  document.getElementById('page-sub').textContent = sub;
+}
+
+// ─── Notifications ────────────────────────────────────
+function toggleNotifications() {
+  const panel = document.getElementById('notif-panel');
+  panel.classList.toggle('hidden');
+}
+document.addEventListener('click', (e) => {
+  const panel = document.getElementById('notif-panel');
+  if(!panel.contains(e.target) && !e.target.closest('[onclick="toggleNotifications()"]')) {
+    panel.classList.add('hidden');
+  }
+});
+
+// ─── AI Panel ─────────────────────────────────────────
+function openAIPanel() {
+  document.getElementById('ai-panel').classList.add('open');
+  document.getElementById('overlay').classList.add('open');
+}
+function closeAIPanel() {
+  document.getElementById('ai-panel').classList.remove('open');
+  document.getElementById('overlay').classList.remove('open');
+}
+
+// ─── Toast ────────────────────────────────────────────
+function showToast(msg) {
+  const toast = document.getElementById('toast');
+  document.getElementById('toast-msg').textContent = msg;
+  toast.style.opacity = '1';
+  setTimeout(() => { toast.style.opacity = '0'; }, 3000);
+}
+
+// ─── Approve Action ───────────────────────────────────
+function approveAction(btn, msg) {
+  const card = btn.closest('.p-3, .p-5');
+  if(card) {
+    card.style.opacity = '0.5';
+    card.style.pointerEvents = 'none';
+  }
+  showToast(msg || 'Action completed by Stella');
+}
+
+// ─── Bulk Action ──────────────────────────────────────
+function bulkAction() {
+  document.getElementById('bulk-modal').classList.add('open');
+}
+function approveBulk() {
+  document.getElementById('bulk-modal').classList.remove('open');
+  showToast('Stella sent 5 personalized messages to at-risk clients');
+}
+
+// ─── Client Modal ─────────────────────────────────────
+const modalPlans = {
+  'Jennifer Martinez': {
+    risk: 87, level: 'critical',
+    plan: `
+      <div class="space-y-3">
+        <div class="p-3 bg-red-50 rounded-xl">
+          <p class="text-xs font-bold text-red-700 mb-1">Stella's 3-Step Response Plan</p>
+          <div class="space-y-2">
+            <div class="flex items-start gap-2">
+              <span class="w-5 h-5 bg-red-600 text-white text-xs rounded-full flex items-center justify-center flex-shrink-0 mt-0.5">1</span>
+              <p class="text-xs text-gray-700"><strong>Within 2 hours:</strong> Send personalized win-back email with 15% loyalty discount offer</p>
+            </div>
+            <div class="flex items-start gap-2">
+              <span class="w-5 h-5 bg-red-600 text-white text-xs rounded-full flex items-center justify-center flex-shrink-0 mt-0.5">2</span>
+              <p class="text-xs text-gray-700"><strong>If no response in 48h:</strong> Personal phone call using Stella's call script</p>
+            </div>
+            <div class="flex items-start gap-2">
+              <span class="w-5 h-5 bg-red-600 text-white text-xs rounded-full flex items-center justify-center flex-shrink-0 mt-0.5">3</span>
+              <p class="text-xs text-gray-700"><strong>Day 7:</strong> Final retention offer with bundled auto + home discount</p>
+            </div>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3 text-center">
+          <div class="bg-gray-50 rounded-xl p-3">
+            <p class="text-xl font-black text-gray-900">72%</p>
+            <p class="text-xs text-gray-500">Est. retention probability</p>
+          </div>
+          <div class="bg-gray-50 rounded-xl p-3">
+            <p class="text-xl font-black text-green-600">$4,200</p>
+            <p class="text-xs text-gray-500">Annual premium at stake</p>
+          </div>
+        </div>
+      </div>`
+  },
+  'Robert Chen': {
+    risk: 73, level: 'high',
+    plan: `
+      <div class="space-y-3">
+        <div class="p-3 bg-amber-50 rounded-xl">
+          <p class="text-xs font-bold text-amber-700 mb-1">Stella's Response Plan</p>
+          <div class="space-y-2">
+            <div class="flex items-start gap-2">
+              <span class="w-5 h-5 bg-amber-500 text-white text-xs rounded-full flex items-center justify-center flex-shrink-0 mt-0.5">1</span>
+              <p class="text-xs text-gray-700"><strong>Today:</strong> Send empathetic check-in email with flexible payment options</p>
+            </div>
+            <div class="flex items-start gap-2">
+              <span class="w-5 h-5 bg-amber-500 text-white text-xs rounded-full flex items-center justify-center flex-shrink-0 mt-0.5">2</span>
+              <p class="text-xs text-gray-700"><strong>Tomorrow:</strong> Personal call to set up payment plan — avoid lapse</p>
+            </div>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3 text-center">
+          <div class="bg-gray-50 rounded-xl p-3">
+            <p class="text-xl font-black text-gray-900">71%</p>
+            <p class="text-xs text-gray-500">Est. retention probability</p>
+          </div>
+          <div class="bg-gray-50 rounded-xl p-3">
+            <p class="text-xl font-black text-green-600">$2,800</p>
+            <p class="text-xs text-gray-500">Annual premium at stake</p>
+          </div>
+        </div>
+      </div>`
+  },
+  'Susan Williams': {
+    risk: 68, level: 'high',
+    plan: `<div class="p-3 bg-gray-50 rounded-xl"><p class="text-sm text-gray-700">Stella will send a congratulatory move email and offer a free policy update and coverage review for Susan's new home.</p></div>`
+  }
+};
+
+function openClientModal(name, risk, level) {
+  const plan = modalPlans[name] || { plan: '<p class="text-sm text-gray-600">Stella will generate a custom response plan for this client.</p>' };
+  document.getElementById('modal-title').textContent = name + ' — Action Center';
+  document.getElementById('modal-subtitle').textContent = 'Churn Risk: ' + risk + '% · ' + (level === 'critical' ? 'Immediate action required' : 'Action recommended this week');
+  document.getElementById('modal-content').innerHTML = plan.plan;
+  document.getElementById('client-modal').classList.add('open');
+}
+
+function closeModal() {
+  document.getElementById('client-modal').classList.remove('open');
+}
+
+function modalApprove() {
+  closeModal();
+  showToast('Stella is executing the response plan');
+}
+
+function draftEmail(name) {
+  switchView('comms');
+  showToast('Navigating to draft email for ' + name);
+}
+
+// ─── AI Chat ──────────────────────────────────────────
+const stellaResponses = {
+  'churn': "Based on today's signal scan, <strong>Jennifer Martinez is your most urgent case</strong> — 87% risk with a renewal in 14 days. I've detected 4 competitor searches and app usage. I recommend sending the win-back offer within 2 hours. Want me to send it now?",
+  'focus': "Your top 3 priorities today: <br>1. <strong>Call Jennifer Martinez</strong> (churn risk, renewal imminent)<br>2. <strong>Reach out to Emily Davis</strong> before 11 AM (hot lead, business insurance)<br>3. <strong>Approve the 4 drafted emails</strong> in Smart Comms. That alone could protect $14K in annual premium.",
+  'email': "I've drafted a personalized win-back email for Jennifer. It leads with her loyalty since 2018, mentions a 15% discount, and closes with a scheduling link. Subject: 'Jennifer, we want to keep you — exclusive offer inside.' Want me to send it now or would you like to review it first?",
+  'upsell': "Your best upsell opportunities right now:<br>1. <strong>David Thompson</strong> — umbrella policy, est. $1,500/yr (just turned 52)<br>2. <strong>James Wilson (lead)</strong> — bundle discount candidate<br>3. <strong>31 clean-record clients</strong> — new Q2 rate drop notification (builds loyalty). Want me to prepare quotes for any of these?",
+  'default': "I'm analyzing your book of business in real time. Right now I'm monitoring <strong>247 accounts</strong> across 1,847 behavioral signals today. Is there a specific client, lead, or trend you'd like me to dig into? I can draft messages, generate quotes, or run a retention analysis."
+};
+
+function getResponse(msg) {
+  const m = msg.toLowerCase();
+  if(m.includes('churn') || m.includes('risk') || m.includes('leaving')) return stellaResponses.churn;
+  if(m.includes('focus') || m.includes('today') || m.includes('priority')) return stellaResponses.focus;
+  if(m.includes('email') || m.includes('draft') || m.includes('jennifer')) return stellaResponses.email;
+  if(m.includes('upsell') || m.includes('opportunit')) return stellaResponses.upsell;
+  return stellaResponses.default;
+}
+
+function addMessage(content, isUser) {
+  const container = document.getElementById('chat-messages');
+  const div = document.createElement('div');
+  div.className = 'flex items-start gap-2' + (isUser ? ' justify-end' : '');
+  if(isUser) {
+    div.innerHTML = `<div class="chat-bubble-user p-3 max-w-xs"><p class="text-sm">${content}</p></div>`;
+  } else {
+    div.innerHTML = `
+      <div class="w-8 h-8 bg-red-100 rounded-full flex items-center justify-center flex-shrink-0">
+        <i class="fa-solid fa-sparkles text-red-600 text-xs"></i>
+      </div>
+      <div class="chat-bubble-ai p-3 max-w-xs">
+        <p class="text-sm text-gray-800">${content}</p>
+      </div>`;
+  }
+  container.appendChild(div);
+  container.scrollTop = container.scrollHeight;
+}
+
+function addThinking() {
+  const container = document.getElementById('chat-messages');
+  const div = document.createElement('div');
+  div.className = 'flex items-start gap-2';
+  div.id = 'thinking-bubble';
+  div.innerHTML = `
+    <div class="w-8 h-8 bg-red-100 rounded-full flex items-center justify-center flex-shrink-0">
+      <i class="fa-solid fa-sparkles text-red-600 text-xs"></i>
+    </div>
+    <div class="chat-bubble-ai p-3">
+      <div class="ai-thinking flex gap-1"><span></span><span></span><span></span></div>
+    </div>`;
+  container.appendChild(div);
+  container.scrollTop = container.scrollHeight;
+}
+
+function sendChatMessage() {
+  const input = document.getElementById('chat-input');
+  const msg = input.value.trim();
+  if(!msg) return;
+  input.value = '';
+  addMessage(msg, true);
+  addThinking();
+  setTimeout(() => {
+    document.getElementById('thinking-bubble')?.remove();
+    addMessage(getResponse(msg), false);
+  }, 1400);
+}
+
+function sendQuickPrompt(text) {
+  document.getElementById('chat-input').value = text;
+  sendChatMessage();
+}
+
+// ─── iPhone View ──────────────────────────────────────
+function toggleIphoneView() {
+  document.getElementById('iphone-overlay').classList.toggle('active');
+}
+
+function switchMobileView(view) {
+  document.querySelectorAll('.m-view').forEach(v => {
+    v.style.display = 'none';
+    v.classList.remove('active');
+  });
+  const target = document.getElementById('m-' + view);
+  if(target) {
+    target.style.display = view === 'ai' ? 'flex' : 'block';
+    target.classList.add('active');
+  }
+  document.querySelectorAll('.m-nav-btn').forEach(b => b.classList.remove('active'));
+  const btn = document.getElementById('m-btn-' + view);
+  if(btn) btn.classList.add('active');
+  const content = document.querySelector('.iphone-content');
+  if(content) content.scrollTop = 0;
+}
+
+function switchMobileLeads(type) {
+  document.getElementById('m-hot-leads').style.display = type === 'hot' ? 'flex' : 'none';
+  document.getElementById('m-warm-leads').style.display = type === 'warm' ? 'flex' : 'none';
+  document.getElementById('m-nurture-leads').style.display = type === 'nurture' ? 'flex' : 'none';
+  ['hot','warm','nurture'].forEach(t => {
+    const btn = document.getElementById('m-lead-' + t + '-btn');
+    btn.style.background = t === type ? 'white' : 'transparent';
+    btn.style.color = t === type ? '#C41230' : 'rgba(255,255,255,0.8)';
+  });
+}
+
+function mShowToast(msg) { showToast(msg); }
+
+function sendMobileChat() {
+  const input = document.getElementById('m-chat-input');
+  const msg = input.value.trim();
+  if(!msg) return;
+  input.value = '';
+  addMobileMessage(msg, true);
+  addMobileThinking();
+  setTimeout(() => {
+    document.getElementById('m-thinking-bubble')?.remove();
+    addMobileMessage(getResponse(msg), false);
+  }, 1400);
+}
+
+function sendMobilePrompt(text) {
+  document.getElementById('m-chat-input').value = text;
+  sendMobileChat();
+}
+
+function addMobileMessage(content, isUser) {
+  const container = document.getElementById('m-chat-messages');
+  const div = document.createElement('div');
+  if(isUser) {
+    div.style.cssText = 'display:flex;justify-content:flex-end;';
+    div.innerHTML = `<div style="background:#C41230;color:white;border-radius:12px 0 12px 12px;padding:10px 12px;max-width:230px;font-size:12px;line-height:1.5;">${content}</div>`;
+  } else {
+    div.style.cssText = 'display:flex;align-items:flex-start;gap:8px;';
+    div.innerHTML = `<div style="width:30px;height:30px;background:#FEE2E2;border-radius:50%;display:flex;align-items:center;justify-content:center;flex-shrink:0;"><i class="fa-solid fa-sparkles" style="color:#C41230;font-size:10px;"></i></div><div style="background:white;border-radius:0 12px 12px 12px;padding:10px 12px;max-width:230px;box-shadow:0 1px 3px rgba(0,0,0,0.08);"><p style="font-size:12px;color:#111;line-height:1.5;">${content}</p></div>`;
+  }
+  container.appendChild(div);
+  container.scrollTop = container.scrollHeight;
+}
+
+function addMobileThinking() {
+  const container = document.getElementById('m-chat-messages');
+  const div = document.createElement('div');
+  div.id = 'm-thinking-bubble';
+  div.style.cssText = 'display:flex;align-items:flex-start;gap:8px;';
+  div.innerHTML = `<div style="width:30px;height:30px;background:#FEE2E2;border-radius:50%;display:flex;align-items:center;justify-content:center;flex-shrink:0;"><i class="fa-solid fa-sparkles" style="color:#C41230;font-size:10px;"></i></div><div style="background:white;border-radius:0 12px 12px 12px;padding:10px 12px;box-shadow:0 1px 3px rgba(0,0,0,0.08);"><div class="ai-thinking" style="display:flex;gap:4px;"><span></span><span></span><span></span></div></div>`;
+  container.appendChild(div);
+  container.scrollTop = container.scrollHeight;
+}
+
+// ─── Chart ────────────────────────────────────────────
+window.addEventListener('load', () => {
+  const ctx = document.getElementById('retentionChart');
+  if(!ctx) return;
+  new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: ['Dec', 'Jan', 'Feb', 'Mar', 'Apr', 'May'],
+      datasets: [
+        {
+          label: 'Retention %',
+          data: [91, 89, 92, 93, 90, 94],
+          borderColor: '#C41230',
+          backgroundColor: 'rgba(196,18,48,0.08)',
+          fill: true,
+          tension: 0.4,
+          pointBackgroundColor: '#C41230',
+          pointRadius: 4,
+          yAxisID: 'y'
+        },
+        {
+          label: 'Revenue ($K)',
+          data: [71, 68, 74, 77, 75, 84],
+          borderColor: '#60A5FA',
+          backgroundColor: 'rgba(96,165,250,0.08)',
+          fill: true,
+          tension: 0.4,
+          pointBackgroundColor: '#60A5FA',
+          pointRadius: 4,
+          yAxisID: 'y1'
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      interaction: { mode: 'index', intersect: false },
+      plugins: { legend: { display: false } },
+      scales: {
+        y: {
+          type: 'linear', position: 'left',
+          min: 80, max: 100,
+          ticks: { callback: v => v + '%', font: { size: 11 } },
+          grid: { color: '#F3F4F6' }
+        },
+        y1: {
+          type: 'linear', position: 'right',
+          min: 60, max: 100,
+          ticks: { callback: v => '$' + v + 'K', font: { size: 11 } },
+          grid: { drawOnChartArea: false }
+        },
+        x: { ticks: { font: { size: 11 } }, grid: { color: '#F9FAFB' } }
+      }
+    }
+  });
+});
+</script>
+</body>
+</html>
